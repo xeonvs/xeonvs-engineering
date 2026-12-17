@@ -13,13 +13,13 @@ import subprocess
 import tomllib
 import uuid
 from collections import Counter
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from common import (
     CANONICAL_FILES,
-    IGNORED_DIRS,
     PRIVACY_REVIEW_CONTRACT_VERSION,
     STATE_MANIFEST_PATH,
     audit_repo,
@@ -36,6 +36,7 @@ from plan_lifecycle import (
     INDEX_END,
     INDEX_START,
     LifecycleError,
+    check_explicit_archive_graph,
     check_plan_lifecycle,
     closure_issues,
     planned_explicit_index_writes,
@@ -59,6 +60,19 @@ TARGET_VERSION_RE = re.compile(
 )
 LEGACY_PRISTINE_HASHES = {
     "AGENTS.md": {
+        # 0.10.0, 0.11.0 and 0.11.1 routers lack the model, validation and publication routes.
+        "c8cff4390c9364c4dde1f98aa921292d4dcd6123d5d347fe99c0c75279ef2073",
+        "1aa25498482d87b745608c4a5f62986bef5ef89a0fdffe79a007173ae4dd4ffc",
+        "c76193d179615bed4d69e16d770541b0d2fb64b027c6434400058d4969cb83a1",
+        "eb50f5dc7226f8f1d535b783f4b54d32a025b96f97fbb29336cc9e73ceb3a0e8",
+        "6680c47663561a9adc435ae166300320707e056761cf3f4c3dcdb3fd6895d65b",
+        "6ad5a8c346ab691263c7f47b49f193e5a1cdd8d083a5d5ac66d7af321eb53da9",
+        "20daca35e233c223afb4306fe1132b0aafb5924ebc985b4baa0832f40b7081ed",
+        "0fa0ce409751c7a2c983d452cbe69008b7d06c93737ed09bef8508df669ee1c4",
+        "6acd2afe705caeb008a2716b4e6eb3cc244154eab474455d4de90cea4e396978",
+        "cd2754e9246029bd8b2460f8303d0f500c0cdb4cd286d0ba0a9f575bba3ad9e5",
+        "5c797e83d8a36fb4f4a9115d1831b0972b3bc9e6ac998569b052547aac5451b9",
+        "71d7b5b9a5b29bc1aa01739e949aa7f99c618a943099732f7d553e127d91d757",
         # Prior rendered routes require target-local context-discipline updates.
         "1883b577319477c0ca8eb831b08f2d02d6506467327865195436a4a59d2fb6db",
         "60d59685282564c6128fac1d0f7af7315b917193bdff5ffc65cbca262fa14d12",
@@ -104,17 +118,20 @@ LEGACY_PRISTINE_HASHES = {
     },
 }
 
-# Exact agent-template bytes shipped in 0.9.7 and 0.9.8 through 0.10.0.
+# Exact agent-template bytes shipped from 0.9.7 through 0.11.1.
 PRIOR_AGENT_TEMPLATE_HASHES = {
     "utility": {
+        "6a05605dffa4d4c3743393db364da474258a8fa60cf17c830c74d0469d628c6d",
         "2f32f34a8c23d66c037abd0d1466f1eebc41ee52fd5e1e422470b7fbead4c210",
         "40431d11ff23ef2a295d5f4e6a4303c99d43af79ddc052cf1003a896c2faf1ed",
     },
     "explorer": {
+        "cb6babe87671c22bbf33b29d0ada42e7500ce665fba6fd99536877035897bcd7",
         "cf28d059b8bc28123a038d2f4c40fe24fe45e5623d2ee73c0e2b81f0a1d381b4",
         "d3809be66e50a4c594b865921f438c3ebfc4595529fcd5c35a14a56ac047aeb7",
     },
     "reviewer": {
+        "f340a16260e15d21e595f08fe2149571873a6b184256c227fd3b5365e1d426df",
         "6182122fcec3d18b14acdabb644b750e58c5d2264d8b7a68eaf54644ef6db133",
         "e9490fb1a0857e4eb86cd71d7e6bc472336a21efb56f8b7f9b257713fc3c1b4c",
     },
@@ -577,6 +594,19 @@ def _template(name: str, replacements: dict[str, str] | None = None) -> str:
     return text
 
 
+def _workflow_templates(exists: Callable[[str], bool]) -> dict[str, str]:
+    paths = (("README.md", "README.md"), ("src", "src/"), ("tests", "tests/"))
+    entries = [f"- `{label}`" for path, label in paths if exists(path)]
+    if not entries:
+        entries.append("Add the first project entry points here when they exist.")
+    return {
+        "AGENTS.md": _template("AGENTS.md.tmpl", {"repo_map": "\n".join(entries)}),
+        CANONICAL_FILES["principles"]: _template("project_principles.md.tmpl"),
+        CANONICAL_FILES["backlog"]: _template("TASKS_BACKLOG.md.tmpl"),
+        CANONICAL_FILES["pitfalls"]: _template("AGENT_EXECUTION_PITFALLS.md.tmpl"),
+    }
+
+
 def _source_commit() -> str:
     repo_root = SKILL_ROOT.parents[1]
     completed = subprocess.run(
@@ -655,23 +685,17 @@ def _release_adoption(root: Path, target_version: str, reviewed: list[str] | Non
         version = ".".join(map(str, _semver_tuple(target_version)))
         stored_adoption = assess_target_adoption(root, version)
         recorded = set(stored_adoption["resolved_change_ids"])
-        adoption = assess_target_adoption(root, version, recorded | reviewed_ids)
+        adoption = assess_target_adoption(root, version, recorded | reviewed_ids) if reviewed_ids else stored_adoption
     except ValueError as exc:
         raise MigrationConflict("invalid_reviewed_change", str(exc)) from exc
-    templates = {
-        "AGENTS.md": _template(
-            "AGENTS.md.tmpl",
-            {
-                "entrypoint_hint": "README.md" if _present(root / "README.md") else ".",
-                "subsystem_hint": "src/" if _present(root / "src") else ".",
-            },
-        ),
-        CANONICAL_FILES["principles"]: _template("project_principles.md.tmpl"),
-    }
-    generated = all(
-        not _present(root / path) or _read(root / path) == template or _is_pristine_legacy(path, _read(root / path))
-        for path, template in templates.items()
-    )
+    templates = _workflow_templates(lambda path: _present(root / path))
+    generated = True
+    for path in ("AGENTS.md", CANONICAL_FILES["principles"]):
+        if _present(root / path):
+            existing = _read(root / path, exact=True)
+            if existing != templates[path] and not _is_pristine_legacy(path, existing):
+                generated = False
+                break
     writing_owners = {
         path
         for change in adoption["changes"]
@@ -695,6 +719,7 @@ def _release_adoption(root: Path, target_version: str, reviewed: list[str] | Non
     return {
         **adoption,
         "adoption_status": status,
+        "recorded_adoption_status": stored_adoption["adoption_status"],
         "pending_change_ids": pending,
         "resolved_change_ids": sorted(resolved),
         "template_change_ids": sorted(automatic),
@@ -757,7 +782,7 @@ def _existing_active_conflict(plans_text: str) -> str | None:
 
 
 def _scan_contract_conflicts(
-    root: Path, include_agent_config: bool = False, include_claude_agent_config: bool = False
+    root: Path, documents: list[str], include_agent_config: bool = False, include_claude_agent_config: bool = False
 ) -> list[dict[str, str]]:
     findings: list[dict[str, str]] = []
     patterns = (
@@ -802,19 +827,8 @@ def _scan_contract_conflicts(
                         "requires_decision": "true",
                     }
                 )
-    for path in root.rglob("*"):
-        try:
-            rel_parts = path.relative_to(root).parts
-        except ValueError:
-            continue
-        if (
-            not path.is_file()
-            or any(part in IGNORED_DIRS for part in rel_parts)
-            or path.suffix.lower() not in {".md", ".txt", ".rst"}
-        ):
-            continue
-        text = _read(path)
-        rel = path.relative_to(root).as_posix()
+    for rel in documents:
+        text = _read(root / rel)
         for kind, pattern in patterns:
             if pattern.search(text):
                 finding = {"type": kind, "path": rel}
@@ -852,12 +866,8 @@ def _scan_contract_conflicts(
     return findings
 
 
-def _topology(root: Path) -> dict[str, Any]:
-    nested_agents = sorted(
-        path.relative_to(root).as_posix()
-        for path in root.rglob("AGENTS.md")
-        if path.is_file() and path != root / "AGENTS.md" and ".git" not in path.parts
-    )
+def _topology(root: Path, documents: list[str]) -> dict[str, Any]:
+    nested_agents = sorted(path for path in documents if path.endswith("/AGENTS.md"))
     agents_dir = root / ".codex" / "agents"
     agent_configs = (
         sorted(path.relative_to(root).as_posix() for path in agents_dir.glob("*.toml"))
@@ -880,49 +890,44 @@ def _topology(root: Path) -> dict[str, Any]:
     }
 
 
+def _migration_indexes(root: Path, extra_files: set[str]) -> dict[str, bytes]:
+    writes = planned_index_writes(root, extra_files=extra_files)
+    layout = resolve_archive_layout(root)
+    if layout.explicit and check_explicit_archive_graph(root, layout)["required"]:
+        writes.update(planned_explicit_index_writes(root, layout, pending_indexes=writes))
+    return writes
+
+
 def _proposed_changes(
     root: Path, include_agent_config: bool, include_claude_agent_config: bool = False
 ) -> list[dict[str, str]]:
     changes: list[dict[str, str]] = []
     plans_action = "update" if _present(root / "PLANS.md") else "create"
     changes.append({"path": "PLANS.md", "action": plans_action, "reason": "materialize full migration plan first"})
-    template_map = {
-        "AGENTS.md": (
-            "AGENTS.md.tmpl",
-            {
-                "entrypoint_hint": "README.md" if _present(root / "README.md") else ".",
-                "subsystem_hint": "src/" if _present(root / "src") else ".",
-            },
-        ),
-        CANONICAL_FILES["principles"]: ("project_principles.md.tmpl", {}),
-        CANONICAL_FILES["backlog"]: ("TASKS_BACKLOG.md.tmpl", {}),
-        CANONICAL_FILES["pitfalls"]: ("AGENT_EXECUTION_PITFALLS.md.tmpl", {}),
-    }
-    for relative, (template_name, replacements) in template_map.items():
+    templates = _workflow_templates(lambda path: _present(root / path))
+    for relative, content in templates.items():
         if not _present(root / relative):
             changes.append({"path": relative, "action": "create", "reason": "missing canonical shared workflow file"})
             continue
-        existing = _read(root / relative)
-        if _is_pristine_legacy(relative, existing) and existing != _template(template_name, replacements):
+        existing = _read(root / relative, exact=True)
+        if _is_pristine_legacy(relative, existing) and existing != content:
             changes.append(
                 {"path": relative, "action": "update", "reason": "known pristine legacy template fingerprint"}
             )
-    index_dirs = ["docs", "docs/codex", "docs/engineering"]
-    if (root / "docs/archive").exists():
-        index_dirs.append("docs/archive")
-    if (root / "docs/archive/plans").exists():
-        index_dirs.append("docs/archive/plans")
-    if (root / "docs/archive/backlog").exists():
-        index_dirs.append("docs/archive/backlog")
-    for relative_dir in index_dirs:
-        relative = f"{relative_dir}/README.md"
-        changes.append(
-            {
-                "path": relative,
-                "action": "update" if _present(root / relative) else "create",
-                "reason": "maintain navigation-only managed index",
-            }
-        )
+    try:
+        index_writes = _migration_indexes(root, set(templates))
+    except LifecycleError:
+        # The report classifies malformed archive layouts and unmanaged indexes separately.
+        index_writes = {}
+    for relative, data in index_writes.items():
+        if _read(root / relative, exact=True).encode("utf-8") != data:
+            changes.append(
+                {
+                    "path": relative,
+                    "action": "update" if _present(root / relative) else "create",
+                    "reason": "maintain navigation-only managed index",
+                }
+            )
     changes.append(
         {
             "path": STATE_MANIFEST_PATH,
@@ -931,13 +936,20 @@ def _proposed_changes(
         }
     )
     if include_agent_config:
-        changes.append(
-            {
-                "path": ".codex/config.toml",
-                "action": "structural_merge",
-                "reason": "explicit runtime agent configuration request",
-            }
-        )
+        config = _read(root / ".codex/config.toml", exact=True)
+        try:
+            merged, _ = _merge_codex_config(config)
+        except MigrationConflict:
+            # A conflicting configuration is reported separately and cannot be changed.
+            merged = config
+        if merged != config:
+            changes.append(
+                {
+                    "path": ".codex/config.toml",
+                    "action": "structural_merge",
+                    "reason": "explicit runtime agent configuration request",
+                }
+            )
         for name in ("utility", "explorer", "reviewer"):
             path = f".codex/agents/{name}.toml"
             if not _present(root / path):
@@ -958,7 +970,10 @@ def _proposed_changes(
                 changes.append(
                     {"path": path, "action": "create", "reason": "explicit Claude agent configuration request"}
                 )
-            elif _is_pristine_prior_claude_agent(name, _read(root / path)) and _read(root / path) != template:
+            elif (
+                _is_pristine_prior_claude_agent(name, _read(root / path, exact=True))
+                and _read(root / path, exact=True) != template
+            ):
                 changes.append(
                     {
                         "path": path,
@@ -984,8 +999,17 @@ def build_migration_report(
     include_agent_config = _agent_config_selected(root, include_agent_config)
     include_claude_agent_config = _claude_agent_config_selected(root, include_claude_agent_config)
     audit = audit_repo(root)
+    documents = sorted(
+        {
+            entry["path"]
+            for entry in audit["workflow_artifacts"]
+            if Path(entry["path"]).suffix.lower() in {".md", ".txt", ".rst"}
+        }
+        | {path for path in CANONICAL_FILES.values() if _present(root / path)}
+    )
     conflicts = _scan_contract_conflicts(
         root,
+        documents,
         include_agent_config=include_agent_config,
         include_claude_agent_config=include_claude_agent_config,
     )
@@ -1013,7 +1037,7 @@ def build_migration_report(
         customized = [
             relative
             for relative in existing_instruction_paths
-            if not _is_pristine_legacy(relative, _read(root / relative))
+            if not _is_pristine_legacy(relative, _read(root / relative, exact=True))
         ]
         if customized:
             finding = {
@@ -1128,7 +1152,28 @@ def build_migration_report(
             }
         )
         blocking_types.add("runtime_upgrade_required")
+    proposed = list({item["path"]: item for item in proposed}.values())
     touched = {item["path"] for item in proposed}
+    preserved_agent_configs = []
+    if include_agent_config:
+        for name in PRIOR_AGENT_TEMPLATE_HASHES:
+            path = f".codex/agents/{name}.toml"
+            if (
+                path not in touched
+                and _present(root / path)
+                and _read(root / path, exact=True) != _codex_agent_template(name)
+            ):
+                preserved_agent_configs.append(path)
+    if include_claude_agent_config:
+        for name in CLAUDE_AGENT_NAMES:
+            path = f".claude/agents/{name}.md"
+            if (
+                path not in touched
+                and _present(root / path)
+                and _read(root / path, exact=True)
+                != (CLAUDE_AGENT_TEMPLATE_ROOT / f"{name}.md.tmpl").read_text(encoding="utf-8")
+            ):
+                preserved_agent_configs.append(path)
     ownership = audit["ownership"]
     protected = set(ownership["protected"] + ownership["unknown"] + ownership["external_source_of_truth"])
     protected.difference_update(
@@ -1146,7 +1191,7 @@ def build_migration_report(
         target_version,
         approved_privacy_review,
     )
-    return {
+    report = {
         "success": not any(
             item["type"] in blocking_types or item.get("requires_decision") == "true" for item in conflicts
         ),
@@ -1154,7 +1199,7 @@ def build_migration_report(
         "repository": ".",
         "target_version": target_version,
         "current_workflow_version": current_workflow_version,
-        "detected_topology": _topology(root),
+        "detected_topology": _topology(root, documents),
         "ownership": ownership,
         "managed_paths": ownership["managed"],
         "shared_paths": ownership["shared"],
@@ -1168,6 +1213,7 @@ def build_migration_report(
         "privacy_findings": privacy_findings,
         "privacy_review": privacy_review,
         "proposed_changes": proposed,
+        "preserved_agent_configs": preserved_agent_configs,
         "required_codex_models": required_codex_models,
         "untouched_files": sorted(path for path in protected if path not in touched),
         "required_user_questions": questions,
@@ -1183,6 +1229,10 @@ def build_migration_report(
         "include_agent_config": include_agent_config,
         "include_claude_agent_config": include_claude_agent_config,
     }
+    if _already_current(report, include_agent_config, root):
+        report["proposed_changes"] = []
+        report["update_status"] = "already_current"
+    return report
 
 
 def _optional_agent_config_is_current(root: Path, include_agent_config: bool, topology: dict[str, Any]) -> bool:
@@ -1238,8 +1288,7 @@ def _already_current(report: dict[str, Any], include_agent_config: bool, root: P
         and report["archive_indexes"]["success"]
         and report["documentation_navigation"]["success"]
         and report["release_adoption"]["adoption_status"] == "resolved"
-        and assess_target_adoption(root, ".".join(map(str, _semver_tuple(report["target_version"]))))["adoption_status"]
-        == "resolved"
+        and report["release_adoption"]["recorded_adoption_status"] == "resolved"
         and not (
             set(report["release_adoption"]["resolved_change_ids"])
             - set(_optional_documentation_state(_read(root / STATE_MANIFEST_PATH)).get("adopted_change_ids", []))
@@ -1644,7 +1693,7 @@ def apply_migration(
             "unverified_codex_models": missing_models,
             "mutation_log": [],
         }
-    if _already_current(report, include_agent_config, root):
+    if report.get("update_status") == "already_current":
         return _already_current_result(report, mode="apply")
 
     try:
@@ -1690,8 +1739,11 @@ def apply_migration(
             return secure.read_text(relative, missing_ok=True)
 
         def write(relative: str, text: str) -> None:
+            current = secure.read_bytes(relative, missing_ok=True)
+            if current == text.encode("utf-8"):
+                return
             if relative not in snapshots:
-                snapshots[relative] = secure.read_bytes(relative, missing_ok=True)
+                snapshots[relative] = current
             before = snapshots[relative]
             secure.write_text(relative, text)
             mutation_log.append(relative)
@@ -1705,32 +1757,15 @@ def apply_migration(
             )
             write("PLANS.md", _put_plan_first(read("PLANS.md"), initial_plan))
 
-            template_map = {
-                "AGENTS.md": (
-                    "AGENTS.md.tmpl",
-                    {
-                        "entrypoint_hint": "README.md" if secure.exists("README.md") else ".",
-                        "subsystem_hint": "src/" if secure.exists("src") else ".",
-                    },
-                ),
-                CANONICAL_FILES["principles"]: ("project_principles.md.tmpl", {}),
-                CANONICAL_FILES["backlog"]: ("TASKS_BACKLOG.md.tmpl", {}),
-                CANONICAL_FILES["pitfalls"]: ("AGENT_EXECUTION_PITFALLS.md.tmpl", {}),
-            }
-            for relative, (name, replacements) in template_map.items():
-                existing = read(relative) if secure.exists(relative) else ""
-                if not existing or _is_pristine_legacy(relative, existing):
-                    generated_text = _template(name, replacements)
+            templates = _workflow_templates(secure.exists)
+            for relative, generated_text in templates.items():
+                if not secure.exists(relative) or _is_pristine_legacy(relative, read(relative)):
                     write(relative, generated_text)
                     template_transitions[relative] = hashlib.sha256(generated_text.encode("utf-8")).hexdigest()
 
             try:
-                for relative, data in planned_index_writes(root).items():
+                for relative, data in _migration_indexes(root, set(templates)).items():
                     write(relative, data.decode("utf-8"))
-                archive_layout = resolve_archive_layout(root)
-                if archive_layout.explicit:
-                    for relative, data in planned_explicit_index_writes(root, archive_layout).items():
-                        write(relative, data.decode("utf-8"))
                 navigation_writes = (
                     planned_documentation_index_writes(root) if _semver_tuple(target_version) >= (0, 10, 0) else {}
                 )
@@ -1740,7 +1775,9 @@ def apply_migration(
             except (LifecycleError, NavigationError) as exc:
                 raise MigrationConflict(exc.code, str(exc)) from exc
 
-            instruction_result = check_instruction_contract(root)
+            instruction_result = check_instruction_contract(
+                root, require_standard_routes="AGENTS.md" in template_transitions
+            )
             if not instruction_result["success"]:
                 raise MigrationConflict(
                     instruction_result["status"],
@@ -2063,7 +2100,7 @@ def execute_prompt_upgrade(
             "mutation_log": [],
         }
 
-    if _already_current(report, include_agent_config, repo.resolve()):
+    if report.get("update_status") == "already_current":
         return {
             **_already_current_result(report, mode="prompt"),
             "agent_action": "complete_and_validate",
@@ -2113,7 +2150,7 @@ def main() -> int:
     mode.add_argument("--plan", action="store_true")
     mode.add_argument("--apply", action="store_true")
     mode.add_argument("--prompt", action="store_true")
-    parser.add_argument("--target-version", default="0.11.1")
+    parser.add_argument("--target-version", default="0.12.0")
     parser.add_argument("--reviewed-change", action="append", default=[])
     parser.add_argument("--include-agent-config", action="store_true")
     parser.add_argument(
@@ -2167,10 +2204,14 @@ def main() -> int:
         print(json.dumps(result, indent=2, sort_keys=True))
     else:
         print(f"{result.get('mode')}: {'ok' if result.get('success') else 'failed'}")
+        if result.get("update_status"):
+            print(f"Status: {result['update_status']}")
         if result.get("required_codex_models"):
             print("Required Codex models: " + ", ".join(result["required_codex_models"]))
         if result.get("unverified_codex_models"):
             print("Unverified Codex models: " + ", ".join(result["unverified_codex_models"]))
+        for path in result.get("preserved_agent_configs", []):
+            print(f"Preserve customized agent: {path}")
         for item in result.get("proposed_changes", []):
             print(f"{item['action']}: {item['path']}")
     return 0 if result.get("success") else 1

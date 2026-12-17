@@ -6,10 +6,10 @@ processes. Ordinary single-root `index`/`serve` remains the default. Sharing
 does not guarantee lower latency: first attachment verifies checkout contents,
 and CRLF or checkout filters can require large private overlays.
 
-This guidance targets tgrep 1.2.7. Read the official
-[managed startup example](https://github.com/microsoft/tgrep/blob/v1.2.7/README.md#managed-shared-lifecycle-opt-in),
-[policy](https://github.com/microsoft/tgrep/blob/v1.2.7/SHARED_WORKTREE_INDEXES.md#managed-policy),
-and [client contract](https://github.com/microsoft/tgrep/blob/v1.2.7/SHARED_WORKTREE_INDEXES.md#managed-client-contract)
+This guidance targets tgrep 1.3.2. Read the official
+[managed startup example](https://github.com/microsoft/tgrep/blob/v1.3.2/README.md#managed-shared-lifecycle-opt-in),
+[policy](https://github.com/microsoft/tgrep/blob/v1.3.2/SHARED_WORKTREE_INDEXES.md#managed-policy),
+and [client contract](https://github.com/microsoft/tgrep/blob/v1.3.2/SHARED_WORKTREE_INDEXES.md#managed-client-contract)
 before configuring an integration. They own request shapes, supported methods,
 budgets and recovery; this skill does not supply another client or policy schema.
 
@@ -73,3 +73,24 @@ after their clients drain. A busy `stop-if-idle` leaves admitted work running.
 Shared storage is not disposable scratch space:
 never recursively delete it as a substitute for managed collection. Collection,
 policy changes and migration require their own applicable authorization.
+
+Inspect `namespace.status` and `maintenance.status` for accounting and
+recovery or collection progress. An idle daemon backs off maintenance between
+unchanged traversals. While collection is progressing it schedules follow-up
+passes, and storage pressure can waive grace for eligible objects under policy.
+Version 1.3.2 can verify large members in larger pages and retire managed spill
+stages when the sorter exits. Reclamation still depends on eligible members,
+remaining references, and pass bounds. Check receipts, cursors and final
+accounting before reporting storage reclaimed. A successful bounded pass can
+leave an object pending deletion.
+
+After the repository is gone, use `tgrep shared discover STORAGE` to find the
+managed namespace. With the daemon stopped and its exclusive namespace lock
+available, use `tgrep shared maintenance NAMESPACE namespace.status` or
+`collections.preview` to inspect it. Use a single maintenance `session` for
+paginated inspection that continues a cursor. An authorized offline mutation
+requires `--apply` and the bounded request and token rules in
+[offline maintenance and durability](https://github.com/microsoft/tgrep/blob/v1.3.2/SHARED_WORKTREE_INDEXES.md#managed-maintenance-and-durability).
+For paginated changes, preserve the returned cursor and use a fresh operation
+token for the next pass. After a lost response, recover the original receipt
+before issuing a new operation.

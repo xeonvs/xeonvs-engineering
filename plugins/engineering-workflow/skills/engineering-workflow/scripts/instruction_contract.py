@@ -5,7 +5,7 @@ import argparse
 import difflib
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from common import CANONICAL_FILES, IGNORED_DIRS
@@ -25,8 +25,25 @@ REQUIRED_INVARIANTS = {
     "workflow.review-before-commit",
 }
 REQUIRED_ROUTES = {
-    "repository-change": CANONICAL_FILES["principles"],
-    "long-running-execution": CANONICAL_FILES["principles"],
+    "repository-change": {CANONICAL_FILES["principles"]},
+    "long-running-execution": {CANONICAL_FILES["principles"]},
+}
+SKILL_ROOT = Path(__file__).resolve().parents[1]
+SKILL_URI = "skill://engineering-workflow"
+REFERENCE_URI = SKILL_URI + "/references/"
+STANDARD_ROUTES = {
+    **REQUIRED_ROUTES,
+    "documentation": {REFERENCE_URI + "documentation_navigation.md"},
+    "workflow-updates": {REFERENCE_URI + name for name in ("skill_update.md", "target_workflow_upgrade.md")},
+    "execution-context": {REFERENCE_URI + "platform_compatibility.md"},
+    "scope-decision": {REFERENCE_URI + "question_matrix.md"},
+    "task-handoff": {REFERENCE_URI + name for name in ("agent_orchestration.md", "planning_and_backlog.md")},
+    "planning": {REFERENCE_URI + "planning_and_backlog.md"},
+    "workflow-instructions": {REFERENCE_URI + "instruction_lifecycle.md", CANONICAL_FILES["principles"]},
+    "long-running-execution": {REFERENCE_URI + "agent_orchestration.md", CANONICAL_FILES["principles"]},
+    "model-selection": {REFERENCE_URI + name for name in ("platform_compatibility.md", "agent_orchestration.md")},
+    "validation": {REFERENCE_URI + "validation_safety.md"},
+    "publication": {REFERENCE_URI + "privacy_and_sanitization.md"},
 }
 REQUIRED_INCIDENT_FIELDS = {
     "Symptom",
@@ -127,6 +144,31 @@ def _parse_invariants(root: Path, docs: list[Path]) -> tuple[list[dict[str, str]
     return invariants, errors
 
 
+def _route_owner_issue(root: Path, owner: str) -> str | None:
+    if owner == SKILL_URI or owner.startswith(SKILL_URI + "/"):
+        root = SKILL_ROOT
+        owner = owner.removeprefix(SKILL_URI).removeprefix("/")
+    elif owner.startswith("skill://"):
+        return None
+
+    relative = Path(owner)
+    if not relative.parts or relative.is_absolute() or ".." in relative.parts or "\\" in owner:
+        return "route_owner_unsafe"
+    if PureWindowsPath(owner).drive or "\x00" in owner:
+        return "route_owner_unsafe"
+    path = root
+    try:
+        for component in relative.parts:
+            path = path / component
+            if path.is_symlink():
+                return "route_owner_unsafe"
+        if not path.is_file():
+            return "route_owner_missing"
+    except OSError:
+        return "route_owner_unsafe"
+    return None
+
+
 def _parse_routes(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     routes: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []
@@ -139,28 +181,27 @@ def _parse_routes(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]
     seen: set[str] = set()
     for marker in ROUTE_RE.finditer(text):
         attrs = {match.group("key"): match.group("value").strip() for match in ATTR_RE.finditer(marker.group("attrs"))}
-        missing = sorted({"id", "triggers", "owners", "guards"} - attrs.keys())
+        fields = {
+            field: [item.strip() for item in attrs.get(field, "").split("|")]
+            for field in ("triggers", "owners", "guards")
+        }
+        missing = {field for field, values in fields.items() if not all(values)}
+        if not attrs.get("id"):
+            missing.add("id")
         if missing:
-            errors.append({"code": "route_fields_missing", "path": "AGENTS.md", "detail": ",".join(missing)})
+            errors.append({"code": "route_fields_missing", "path": "AGENTS.md", "detail": ",".join(sorted(missing))})
             continue
         route_id = attrs["id"]
         if route_id in seen:
             errors.append({"code": "duplicate_route", "path": "AGENTS.md", "detail": route_id})
         seen.add(route_id)
-        owners = [item.strip() for item in attrs["owners"].split("|") if item.strip()]
-        guards = [item.strip() for item in attrs["guards"].split("|") if item.strip()]
-        triggers = [item.strip() for item in attrs["triggers"].split("|") if item.strip()]
-        route = {"id": route_id, "owners": owners, "guards": guards, "triggers": triggers}
-        routes.append(route)
-        for owner in owners:
+        routes.append({"id": route_id, **fields})
+        for owner in fields["owners"]:
             owner_path = owner.split("#", 1)[0]
-            if owner_path.startswith("skill://"):
-                continue
-            if not (root / owner_path).is_file():
-                errors.append(
-                    {"code": "route_owner_missing", "path": "AGENTS.md", "detail": f"{route_id}:{owner_path}"}
-                )
-        for guard in guards:
+            issue = _route_owner_issue(root, owner_path)
+            if issue:
+                errors.append({"code": issue, "path": "AGENTS.md", "detail": f"{route_id}:{owner_path}"})
+        for guard in fields["guards"]:
             if not _valid_guard(guard):
                 errors.append({"code": "guard_missing", "path": "AGENTS.md", "detail": f"{route_id}:{guard}"})
     return routes, errors
@@ -272,12 +313,17 @@ def _planning_conflicts(root: Path, docs: list[Path]) -> list[dict[str, str]]:
     return findings
 
 
-def check_instruction_contract(root: Path) -> dict[str, Any]:
+def check_instruction_contract(root: Path, *, require_standard_routes: bool = False) -> dict[str, Any]:
     root = root.resolve()
     docs = _candidate_docs(root)
     agents = root / CANONICAL_FILES["agents"]
     pitfalls = root / CANONICAL_FILES["pitfalls"]
-    has_surface = agents.exists() or pitfalls.exists() or (root / CANONICAL_FILES["principles"]).exists()
+    has_surface = (
+        require_standard_routes
+        or agents.exists()
+        or pitfalls.exists()
+        or (root / CANONICAL_FILES["principles"]).exists()
+    )
     errors: list[dict[str, str]] = []
     warnings: list[dict[str, str]] = []
     invariants, invariant_errors = _parse_invariants(root, docs)
@@ -299,10 +345,11 @@ def check_instruction_contract(root: Path) -> dict[str, Any]:
     missing_required_invariants = sorted(REQUIRED_INVARIANTS - invariant_ids) if has_surface else []
     missing_required_routes = []
     if has_surface:
-        for route_id, owner in REQUIRED_ROUTES.items():
+        required_routes = STANDARD_ROUTES if require_standard_routes else REQUIRED_ROUTES
+        for route_id, owners in required_routes.items():
             route = route_by_id.get(route_id)
-            route_owners = [item.split("#", 1)[0] for item in route["owners"]] if route else []
-            if route is None or owner not in route_owners:
+            route_owners = {item.split("#", 1)[0] for item in route["owners"]} if route else set()
+            if not owners <= route_owners:
                 missing_required_routes.append(route_id)
 
     if has_surface:

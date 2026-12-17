@@ -16,7 +16,7 @@ Keep the shared skill in the invoking session. Its frontmatter must not select a
 
 ## Codex Mode
 
-Select this mode only when the actual invoking host is Codex. Codex mode may use the capability-to-model mappings in `model_profiles.md`, optional `.codex/config.toml` and Codex agent templates when the user opted in, and Programmatic Tool Calling only when the runtime exposes it and `agent_orchestration.md` classifies the bounded stage as eligible. Direct calls remain the fallback. Marketplace-managed installations are updated through the Codex marketplace and reinstall flow rather than by replacing cached plugin directories.
+Select this mode only when the actual invoking host is Codex. Use `agent_orchestration.md` to choose the task route and `model_profiles.md` to resolve the supported, permitted model and effort when selecting a profile. Follow that profile reference for the distinction between fixed effort, Persistent, and Ultra. Optional `.codex/config.toml` and Codex agent templates require project opt-in. Programmatic Tool Calling requires both runtime support and an eligible bounded stage. Use direct calls when either condition is missing. Update marketplace-managed installations through the Codex marketplace and reinstall flow.
 
 ## Claude Code Mode
 

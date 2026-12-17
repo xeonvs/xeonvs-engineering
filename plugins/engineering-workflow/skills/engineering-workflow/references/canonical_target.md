@@ -17,7 +17,8 @@ The workflow layer uses one clear owner per concern and does not absorb reposito
 
 - `docs/codex/agent_practices_adoption.md`: one-time adoption note for a mature repository
 - `docs/codex/exec_plan_migration_note.md`: mapping when old plan topology remains historical
-- `.codex/agents/*.toml`: optional runtime profiles installed only after explicit authorization
+- `.codex/config.toml` and `.codex/agents/*.toml`: optional Codex configuration and runtime profiles with explicit authorization
+- `.claude/agents/workflow-{utility,explorer,reviewer}.md`: optional project agents with separate explicit authorization
 
 ## Ownership
 

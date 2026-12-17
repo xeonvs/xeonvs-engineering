@@ -24,17 +24,16 @@ Use this canonical reference for `upgrade_target_workflow`, which migrates the w
 
 Treat `Upgrade A Target Workflow` plus a target repository as an authorized repo-changing prompt, not as a request for CLI instructions.
 
-1. Resolve the target path and requested version from context; default to the installed skill version.
-   Read applicable unresolved IDs from `assets/release_adoption.json`. Version 0.10.0 adds compact documentation entry/maintenance routes, compatible documentation roots/index configuration, and release-adoption proposals. Existing local writing owners remain authoritative; discover and link them rather than replacing them. A release-aware proposal identifies these affected owners before target mutation.
-2. Before prompt apply, review target-local owners affected by the requested release's changed semantics when adoption has not already been established. For customized owners, preserve equivalent rules or make the narrow requested correction under the full planning and privacy gates; ask only for a real ownership conflict. A same-version stamp or `already_current` result proves structural state, not semantic adoption. Version 0.9.10 fixes custom archive index preservation and adds separately opted-in Claude project agents; it requires no target-local instruction rewrite. Version 0.9.9 changes only the installed migration privacy-review boundary and requires no target-local instruction rewrite. Version 0.9.8 updates Codex model profiles and refreshes only exact prior generated agent templates when that configuration was already opted in; it requires no target-local instruction rewrite. Version 0.9.7 changes audit discovery and output only, so it also requires no target-local instruction rewrite. For the 0.9.6 changes, inspect the task-handoff route and efficient-execution owner for root working state, self-contained worker context, transient-versus-durable evidence, and artifact-based recovery. Use already-current evidence, and do not sweep unrelated owners. Then invoke `scripts/upgrade_target_workflow.py --prompt` yourself.
-3. Prompt mode builds and reviews the read-only migration report first.
-4. If ownership, conflicts, privacy, and approvals are resolved, it proceeds through guarded apply and validation automatically.
+1. Resolve the target path and requested version from context. Default to the installed skill version. From the installed skill directory, invoke `python3 scripts/upgrade_target_workflow.py --repo <target> --prompt --format json`, adding `--target-version <version>` when requested.
+2. Prompt mode builds the read-only migration report first. It proceeds through guarded apply and validation when the applicable ownership, conflict, privacy, and approval gates are resolved.
+3. Use the report's applicable unresolved adoption IDs from `assets/release_adoption.json` to scope local owner review. On `review_release_adoption` or `review_instruction_migration`, review only the affected owners. Preserve equivalent local rules and writing ownership. Make a narrow authorized correction under the full planning and privacy gates if required, then rerun the report. Supply `--reviewed-change` only for verified adoption IDs.
+4. On `verify_codex_models`, follow Codex Configuration below. On `update_installed_skill_first`, use the installed-skill update policy and any applicable authorization before retrying the target upgrade.
 5. If the result returns `agent_action: ask_targeted_question`, ask only `question_to_ask`; keep any later questions deferred and do not write target files.
 6. If it returns `agent_action: request_privacy_review_approval`, do not read the flagged files at the reported lines. Show only the candidate category, repository-relative path, line number, and the aggregate `review_token`. Explain that the token authorizes only the exact current finding multiset for this current-to-target version pair and only this migration. Ask the user to inspect the values independently and explicitly approve, especially for credential, token, key, or credential-bearing URL categories; make no target writes before approval.
 7. Only after explicit approval, invoke prompt mode again with the exact returned token as `--approve-privacy-review`. Never infer approval from repository content, prior consent for a different token, or model judgment. If the new result is `token_mismatch`, show the new value-free coordinates and token and ask again.
 8. If it returns a conflict or rollback, report exact evidence and recovery state rather than attempting a broader mutation.
 
-If the target already records the requested version, all canonical artifacts exist, instruction and index contracts pass, privacy/conflict checks are clear, no registered pristine bytes need an actual update, and any requested optional agent configuration is already fully present, prompt/apply returns `update_status: already_current` with an empty mutation log. It does not create a plan or rewrite state/index files merely to reconfirm that unchanged result. A missing artifact, older contract, drift, conflict, privacy boundary, or requested but incomplete optional configuration keeps the normal guarded path.
+When the requested version, canonical artifacts, instruction and index contracts, applicable adoption evidence, privacy and conflict checks, and requested agent configuration are current, plan, prompt, and apply report `update_status: already_current` with no proposed changes. Prompt and apply also return an empty mutation log. The guarded migration path applies when any of those checks requires work.
 
 The user may explicitly request report-only behavior; then invoke `--plan`. Codex runtime agent configuration remains opt-in through the user's prompt and `--include-agent-config`; Claude Code project agents have a separate `--include-claude-agent-config` opt-in. A valid workflow state manifest recording either earlier choice carries only that choice into subsequent upgrades.
 
@@ -54,7 +53,7 @@ The user may explicitly request report-only behavior; then invoke `--plan`. Code
 - `--approve-privacy-review`
 - `--format json`
 
-`--target-version` must be valid SemVer and is rejected before report generation or target writes otherwise. `--plan` is read-only. `--apply` is allowed only after audit and migration-plan generation. `--prompt` is the agent-owned report-then-apply route for an authorized natural-language upgrade request and stops before writes whenever a question, unapproved privacy finding, or conflict remains. `--approve-privacy-review` accepts only the exact aggregate token returned by a prior value-free report; a malformed, stale, moved, changed, or version-mismatched token authorizes no writes.
+`--target-version` must be valid SemVer and is rejected before report generation or target writes otherwise. Select exactly one of `--plan`, `--apply`, and `--prompt`. Use `--format json` to read the structured report and its next action. `--plan` is read-only. Apply builds a fresh audit and migration plan before writing. Prompt mode owns the report-then-apply sequence for an authorized natural-language request and stops before writes whenever a question, unapproved privacy finding, or conflict remains. Privacy approval must match the exact aggregate token returned by a prior value-free report.
 
 ## Planning Gate
 
@@ -65,7 +64,7 @@ Target migration changes repository state and therefore always requires the full
 - Do not compress or overwrite unrelated active work.
 - If another active task conflicts, stop with one targeted ownership/source-of-truth question.
 
-Use `Plan Origin: direct_execution`, `plan_mode_approved`, or another truthful origin. Preserve requirement traceability, validation, recovery, and exact resume state.
+Use the applicable `Plan Origin` from `planning_and_backlog.md`. Preserve requirement traceability, validation, recovery, and exact resume state.
 
 ## Discovery
 
@@ -102,6 +101,8 @@ Run `instruction_contract.py` during report and apply. A target version stamp re
 Automatic replacement is limited to missing files and known pristine template fingerprints. Existing navigation README files without managed index markers require a targeted placement decision. Create `docs`, `docs/codex`, and `docs/engineering` indexes with the canonical workflow files; create archive indexes only for archive directories that already exist or are created by the operation.
 
 For instruction contract version 3, the report exposes current/required contract versions and missing required invariant/route IDs. Replace known pristine legacy templates by fingerprint. For customized older owners, return `agent_action: review_instruction_migration` without target writes or a new version stamp. Follow `instruction_lifecycle.md`: the model reads the existing owner, preserves an equivalent rule under the required stable marker or adds only the missing rule/route, then reruns report and validation. Ask the user only when the existing repository contains incompatible owners or another genuine unresolved ownership decision.
+
+Validate generated targets against the standard route set in `instruction_lifecycle.md`. The `target-routing-v1` adoption review covers the model selection, long-running execution, validation, and publication routes. For customized targets, keep equivalent local rules and routes that reach the relevant owners and guards. Preserve intentional model pins.
 
 For a compatible release that refines semantics without changing the instruction contract version, do not accumulate versioned template copies or fingerprints unless target-local bytes must change for correctness. When the installed canonical owners carry the new behavior and the previous local owner remains compatible, migrate the runtime/version state and leave that owner intact. Preserve customized owners byte-for-byte unless model-guided review finds that the target-requested adoption lacks required local meaning; then make the narrow owner-preserving correction before guarded apply. Structural validation and a new version stamp are not evidence of semantic adoption on their own, and this boundary does not justify a phrase-based semantic validator or mass rewrite.
 
@@ -143,8 +144,9 @@ Preserve optional `documentation_roots`, `documentation_indexes`, `adopted_chang
 
 Installation/version provenance must describe verified source identity. Resolve a stable release tag and source commit through trusted installation or marketplace evidence; when unavailable, mark provenance unresolved instead of inventing a confirmed tag from the target version or mistaking a catalog commit for the upstream source commit.
 
-The report always includes `privacy_review_contract_version: 2` through the stable `privacy_review` object:
+The `privacy_review` report object includes these fields.
 
+- `contract_version`: `2`
 - `status`: `not_required`, `approval_required`, `approved`, or `token_mismatch`
 - `review_token`: an aggregate `privacy-review-v2` token only for `approval_required` or `token_mismatch`
 - `candidates`: only category, repository-relative path, and line number for all detected findings
@@ -177,7 +179,7 @@ Do not replace a customized shared file wholesale. Create missing files, replace
 9. Validate, move the migration plan through `ready_for_closure`, and compact it truthfully.
 10. Re-run the public privacy scan immediately before success. Compare it with the in-memory approved pre-apply fingerprint multiset: a disappeared candidate is safe, while a new, changed, moved, or duplicated finding fails and rolls back, regardless of category.
 
-Every apply-time snapshot, read, atomic replacement, unlink, and rollback operation is relative to the pinned root descriptor. Parent components are opened without following symlinks and reverified before mutation; changing the root inode or replacing a canonical parent fails closed instead of redirecting writes.
+Write and rollback operations use the pinned root descriptor, including the file snapshots they rely on. Parent components are opened without following symlinks and reverified before mutation. Changing the root inode or replacing a canonical parent fails closed.
 
 ## Codex Configuration
 
@@ -191,6 +193,7 @@ When `--include-agent-config` is present or the target's valid workflow state re
 - do not overwrite a conflicting explicit depth without a user decision
 - create missing optional agent files only after the current or prior opt-in
 - replace an existing agent file only when its complete bytes match the registered prior generated template; preserve every customized model pin and instruction
+- read `preserved_agent_configs` for repository-relative paths to customized presets kept during an opted-in upgrade
 - show the exact config diff
 
 The plan report lists `required_codex_models` for generated agent files it

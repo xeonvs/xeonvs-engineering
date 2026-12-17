@@ -31,7 +31,7 @@ Tool availability is not a reason to delegate. Keep tightly coupled reasoning an
 
 The root agent owns user communication, scope decisions, approval boundaries, final synthesis, validation reconciliation, and task closure.
 
-When delegation is permitted by the host and the criteria above are met, delegate the independent work that has a concrete latency, context-isolation, or coverage benefit. Prefer two or three bounded workers; preserve native agent/model selection on the chosen platform. A broad prompting example is not permission to enable recursive delegation or change host settings.
+When delegation is permitted by the host and the criteria above are met, delegate the independent work that has a concrete latency, context-isolation, or coverage benefit. Prefer two or three bounded workers. Resolve the host and its model-selection rules through `platform_compatibility.md` before selecting a worker. Apply current user pins and exclusions within their scope, including to inherited or compatibility choices. A broad prompting example is not permission to enable recursive delegation or change host settings.
 
 ## Task Continuity And Handoff
 
@@ -112,7 +112,7 @@ Use a utility agent only for small bounded language or semantic work that is not
 - classifying a known state
 - returning a brief evidence summary
 
-Require bounded input, a fixed output schema, no scope expansion, no child agents, no shared-state writes, at most one transient retry, a stop condition, and a `needs_escalation` outcome. Resolve its current model and reasoning settings through `model_profiles.md`.
+Require bounded input, a fixed output schema, no scope expansion, no child agents, no shared-state writes, at most one transient retry, a stop condition, and a `needs_escalation` outcome. Resolve the worker profile through the established host route.
 
 ## Explorer Route
 
@@ -134,9 +134,7 @@ Keep review evidence-first and normally read-only. Require findings with severit
 
 ## Exceptional Quality Route
 
-Use the highest reasoning levels or API pro mode only when the task is objectively difficult, error cost is high, quality materially outweighs latency/cost, acceptance criteria are measurable, and evaluation shows a gain over cheaper profiles.
-
-Do not assume the highest reasoning level is automatically best. Do not invent a separate pro model name, and do not place Responses API-only reasoning fields in Codex TOML.
+Use this route for unusually difficult semantic work with a concrete risk or quality gap and measurable acceptance criteria. Explain why the ordinary profile is insufficient and follow the host-specific escalation rules before choosing a different model. Use higher effort when representative evaluation shows a gain that justifies the extra time and usage.
 
 ## Fan-Out And Nesting
 
@@ -188,6 +186,8 @@ Delegate only work that is necessary and independently semantic with a concrete 
 
 Do not implement monitoring as a model sleep loop.
 
+When the active host offers an optional mode for sustained semantic work, use it only if the user explicitly selects or authorizes that mode. State the outcome, constraints, verification and stopping criteria. Continue to honor the same scope, permissions, and approval boundaries. Keep process observation in the execution layer. See `platform_compatibility.md` for host-specific support.
+
 Use one completion-driven persistent waiter when the execution environment exposes a process/session identity or completion notification. Attach it until the process exits, cancellation is requested, or the overall deadline expires. A long maximum deadline is only an upper bound: the waiter returns immediately on actual completion. Keep timing, cancellation, and process observation in the execution layer; do not create a `model -> status/write_stdin -> model` loop for empty or unchanged state.
 
 Use the native tool's process/session identity, terminal status, exit code, and sufficient untruncated output when they establish the required result. Do not add a wrapper, log directory, or result file merely because a command takes time or its result will inform the next action. A long maximum timeout is not a required wait after completion; yield as needed for host cancellation, steering, and progress updates.
@@ -211,12 +211,12 @@ The efficiency claim is limited to reducing redundant model turns and growth of 
 
 ## Configuration Boundaries
 
-Custom-agent files may set supported Codex keys such as `model`, `model_reasoning_effort`, and `sandbox_mode`. Preserve parent approvals and runtime restrictions; a child cannot broaden authority.
+Custom-agent files may set supported Codex keys such as `model` and `model_reasoning_effort`. The current Codex custom-agent file schema leaves sandbox and approval policy with the parent. Read-only worker instructions define task scope, so check the effective runtime permissions when enforced filesystem isolation is needed.
 
 When structurally merging `.codex/config.toml`:
 
 - preserve unknown keys and custom profiles
-- preserve an existing `max_threads` unless a measured need justifies a user-approved change
+- preserve the existing thread limit, including the legacy `max_threads` key, unless a measured need justifies a user-approved change
 - add depth `1` only when absent or already consistent
 - show the exact config diff
 - install optional agent templates only after an explicit request or `--include-agent-config`

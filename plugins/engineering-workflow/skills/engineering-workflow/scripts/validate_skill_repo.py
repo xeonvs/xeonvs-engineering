@@ -436,7 +436,7 @@ def _validate_instruction_assets(repo_root: Path) -> list[str]:
         (target / "docs/codex").mkdir(parents=True)
         (target / "docs/engineering").mkdir(parents=True)
         agents = (template_root / "AGENTS.md.tmpl").read_text(encoding="utf-8")
-        agents = agents.replace("{{ entrypoint_hint }}", "README.md").replace("{{ subsystem_hint }}", "src/")
+        agents = agents.replace("{{ repo_map }}", "Add the first project entry points here when they exist.")
         (target / "AGENTS.md").write_text(agents, encoding="utf-8")
         (target / "docs/engineering/project_principles.md").write_text(
             (template_root / "project_principles.md.tmpl").read_text(encoding="utf-8"),
@@ -446,7 +446,7 @@ def _validate_instruction_assets(repo_root: Path) -> list[str]:
             (template_root / "AGENT_EXECUTION_PITFALLS.md.tmpl").read_text(encoding="utf-8"),
             encoding="utf-8",
         )
-        result = check_instruction_contract(target)
+        result = check_instruction_contract(target, require_standard_routes=True)
     for item in result["errors"]:
         issues.append(f"Instruction template contract: {item['code']} in {item['path']} ({item['detail']})")
     return issues
@@ -520,26 +520,25 @@ def _validate_agent_profiles(repo_root: Path) -> list[str]:
             "developer_instructions",
             "model",
             "model_reasoning_effort",
-            "sandbox_mode",
         ):
             if field not in data:
                 issues.append(f"{path.name} is missing required field: {field}")
+        if {"sandbox_mode", "approval_policy"} & data.keys():
+            issues.append(f"{path.name} must leave sandbox and approval policy to the parent session")
+        if "read-only" not in str(data.get("developer_instructions", "")):
+            issues.append(f"{path.name} must define a read-only task scope")
     utility = parsed.get("utility", {})
     expected_utility_model = "gpt-" + "6-luna"
     if utility.get("model") != expected_utility_model or utility.get("model_reasoning_effort") != "low":
         issues.append("Utility agent must use the current low-cost low-reasoning profile")
-    if utility.get("sandbox_mode") != "read-only":
-        issues.append("Utility agent must remain read-only")
     explorer = parsed.get("explorer", {})
     if explorer.get("model") != "gpt-" + "6.2-sol" or explorer.get("model_reasoning_effort") != "medium":
         issues.append("Explorer agent must use the current balanced read-heavy profile")
-    if explorer.get("sandbox_mode") != "read-only":
-        issues.append("Explorer agent must remain read-only")
     reviewer = parsed.get("reviewer", {})
     if reviewer.get("model") != "gpt-" + "6.2-sol":
         issues.append("Reviewer agent must use the current Codex review model profile")
-    if reviewer.get("model_reasoning_effort") != "medium" or reviewer.get("sandbox_mode") != "read-only":
-        issues.append("Reviewer agent must use medium reasoning in read-only mode")
+    if reviewer.get("model_reasoning_effort") != "medium":
+        issues.append("Reviewer agent must use medium reasoning")
     reference = repo_root / "skill/engineering-workflow/references/agent_orchestration.md"
     if reference.exists():
         text = reference.read_text(encoding="utf-8")
