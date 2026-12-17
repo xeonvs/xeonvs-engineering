@@ -36,19 +36,19 @@ Both packages are optional and may be installed independently. Existing direct
 installations of `engineering-workflow` remain supported; this marketplace does
 not replace or restructure its mature source repository.
 
-OpenCode and other agents that use standard skill folders can consume the
-canonical skill directory from an upstream repository or the matching bundle in
-this catalog through their native `.opencode/skills`, `.agents/skills`, or
-`.claude/skills` discovery. This repository deliberately does not claim a
-separate OpenCode marketplace.
+For OpenCode, copy the complete skill directory from the upstream repository
+or a catalog bundle into `.opencode/skills`, `.agents/skills`, or
+`.claude/skills`. See [OpenCode skill discovery](https://opencode.ai/docs/skills/#discovery)
+for project and global locations. For other agents, use their documented
+skill discovery paths.
 
 ## Trust and updates
 
 `PROVENANCE.json` records each bundle's source policy, resolved immutable commit,
 source path, and deterministic bundle digest. Imports accept only the latest
-stable annotated SemVer tag of an allowlisted source. The installed catalog
-bundle is pinned to that tag's resolved immutable commit; installation never
-follows a branch or floating tag.
+stable annotated SemVer tag of an allowlisted source. Both clients install the
+bundled files from the catalog revision they resolve. The recorded upstream
+commit identifies the exact source of those files.
 
 Upstream source changes must first be merged and released as an annotated tag;
 catalog synchronization imports only that released tag. Do not invent future
@@ -62,6 +62,11 @@ manifests, local bundle checksums, and public-content hygiene. CI also runs
 `python3 scripts/sync_upstreams.py --verify-recorded` to prove that the
 vendored bytes still match their immutable recorded source commits.
 
+A Claude plugin manifest can declare `icon` using the same packaged PNG as
+the Codex logo. Anthropic's directory uses this field for its listings, and
+Claude Code ignores it at load time. See the
+[plugin manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference#directory-listing-fields).
+
 On weekdays, **Synchronize upstream plugins** detects a newer eligible stable
 tag, imports its real bundle and provenance, and creates or updates one Draft
 PR. The PR is deliberately review-required: automation never merges, tags, or
@@ -69,7 +74,3 @@ publishes a marketplace release. Its PR branch is bot-owned and is refreshed
 from `main` with a SHA-pinned force-with-lease, so it never incorporates an
 unreviewed predecessor. Run the workflow manually to request a focused
 synchronization.
-
-The catalog contains no plugin runtime implementation of its own, binaries,
-automatic installer, hook, MCP server, telemetry, credentials, cache/index, or
-user-machine configuration.
