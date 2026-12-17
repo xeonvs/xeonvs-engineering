@@ -177,9 +177,12 @@ def _owner_snapshots(root: Path, changes: list[dict[str, Any]], inventory: list[
         routes.extend(dict(ATTR_RE.findall(match[1])) for match in ROUTE_RE.finditer(agents))
     snapshots = {}
     for change in changes:
-        owners = set(instruction_owners) | {
-            path.relative_to(root).as_posix() for path in inventory if path.name in WRITING_OWNER_NAMES
-        }
+        owners = set(instruction_owners)
+        if change["id"] == "target-routing-v1":
+            route_terms = ("model", "delegat", "long-running", "validation", "verification", "publication", "publish")
+        else:
+            route_terms = ("document", "writing", "release adoption", "workflow-updates")
+            owners.update(path.relative_to(root).as_posix() for path in inventory if path.name in WRITING_OWNER_NAMES)
         for pattern in change["affected_owner_patterns"]:
             # Broad documentation matches identify review scope, not every mutable document.
             if not any(char in pattern for char in "*?[") and Path(pattern).name not in EXCLUDED_OWNER_NAMES:
@@ -194,9 +197,10 @@ def _owner_snapshots(root: Path, changes: list[dict[str, Any]], inventory: list[
             owners.add("AGENTS.md")
         for route in routes:
             scope = f"{route.get('id', '')}|{route.get('triggers', '')}".lower()
-            if not any(term in scope for term in ("document", "writing", "release adoption", "workflow-updates")):
+            if not any(term in scope for term in route_terms):
                 continue
-            for owner in route.get("owners", "").split("|"):
+            for entry in route.get("owners", "").split("|"):
+                owner = entry.strip()
                 if owner and not owner.startswith("skill://"):
                     owner = owner.split("#", 1)[0]
                     if Path(owner).name not in EXCLUDED_OWNER_NAMES - {"README.md"}:

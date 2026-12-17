@@ -4,7 +4,15 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from common import CANONICAL_FILES, OPTIONAL_FILES, PLAN_ORIGINS, PLAN_SCHEMA_VERSION, audit_repo, print_json
+from common import (
+    CANONICAL_FILES,
+    OPTIONAL_FILES,
+    PLAN_ORIGINS,
+    PLAN_SCHEMA_VERSION,
+    STATE_MANIFEST_PATH,
+    audit_repo,
+    print_json,
+)
 
 
 def build_plan(repo: Path, repo_changing: bool = True, plan_origin: str = "direct_execution") -> dict:
@@ -35,6 +43,7 @@ def build_plan(repo: Path, repo_changing: bool = True, plan_origin: str = "direc
         for relative_dir in index_dirs:
             readme = f"{relative_dir}/README.md"
             actions.append({"path": readme, "action": "update_index" if (repo / readme).exists() else "create"})
+        actions.append({"path": STATE_MANIFEST_PATH, "action": "review_merge" if audit["state_manifest"] else "create"})
 
     optional_actions = []
     if repo_changing and audit["repo_maturity"] == "mature_repo" and audit["retained_history"]:

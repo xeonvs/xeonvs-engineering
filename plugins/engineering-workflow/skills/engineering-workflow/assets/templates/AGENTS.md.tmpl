@@ -6,9 +6,7 @@ Use this file as a short route map, not as a project manual. Read the matched ow
 
 ## Repo Map
 
-- `{{ entrypoint_hint }}`
-- `{{ subsystem_hint }}`
-- `tests/` — regression and contract checks when present
+{{ repo_map }}
 
 ## Workflow Sources Of Truth
 
@@ -46,7 +44,16 @@ At a new session or material context recovery, follow the installed documentatio
 <!-- ew:route id="repository-change" triggers="**" owners="docs/engineering/project_principles.md" guards="manual_review:run repository gates mapped by the owner" -->
 - `repository-change` — For every repository change, apply the project principles and the gates named by the relevant domain owners.
 
-<!-- ew:route id="long-running-execution" triggers="long-running commands|builds|tests|local processes|polling|terminal sessions" owners="docs/engineering/project_principles.md" guards="manual_review:verify completion evidence deadline bounded output and task-owned cleanup" -->
+<!-- ew:route id="model-selection" triggers="agent selection|model selection|reasoning effort|model availability|agent configuration" owners="skill://engineering-workflow/references/platform_compatibility.md|skill://engineering-workflow/references/agent_orchestration.md" guards="manual_review:verify host support user choices task cost and escalation consent" -->
+- `model-selection` — Before delegating, follow the installed platform and orchestration references. In Codex use the current model profiles for the task, including consent for exceptional reasoning and explicit selection of Persistent mode. In Claude Code follow native settings and the Claude profiles for opted-in project agents.
+
+<!-- ew:route id="validation" triggers="validation|test execution|build commands|verification" owners="skill://engineering-workflow/references/validation_safety.md" guards="manual_review:check command scope and observe the requested outcome in the intended client" -->
+- `validation` — Use the installed validation safety reference and the project's checks. Verify the delivered result through the user's entry point, including relevant intermediate states.
+
+<!-- ew:route id="publication" triggers="public content|commit preparation|push|tag|publish|release" owners="skill://engineering-workflow/references/privacy_and_sanitization.md" guards="manual_review:verify authorization public tree and relevant ref scans before publication" -->
+- `publication` — Follow the installed privacy reference and local release rules. Confirm the scope of publication and run the applicable scans before pushing.
+
+<!-- ew:route id="long-running-execution" triggers="long-running commands|builds|tests|local processes|polling|terminal sessions" owners="docs/engineering/project_principles.md|skill://engineering-workflow/references/agent_orchestration.md" guards="manual_review:verify completion evidence deadline bounded output and task-owned cleanup" -->
 - `long-running-execution` — For long-running commands and process cleanup, follow the project principles and installed orchestration contract. Verify completion and cleanup of task-owned processes.
 
 ## Route Maintenance

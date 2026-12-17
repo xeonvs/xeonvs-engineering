@@ -67,10 +67,12 @@ class CatalogTest(unittest.TestCase):
                 (bundle / ".claude-plugin").mkdir()
                 interface = {"brandColor": "#3972F6"}
                 for field, dimensions in validator.ICON_FIELDS.items():
-                    filename = f"assets/{field}.png"
+                    filename = (
+                        f"skills/{name}/assets/brand/logo.png" if field == "logo" else f"assets/{field}.png"
+                    )
                     interface[field] = "./" + filename
                     path = bundle / filename
-                    path.parent.mkdir(exist_ok=True)
+                    path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(png(*dimensions))
                     expected[Path("plugins") / name / filename] = dimensions
                 (bundle / ".codex-plugin/plugin.json").write_text(
@@ -80,11 +82,52 @@ class CatalogTest(unittest.TestCase):
 
             with mock.patch.object(validator, "ROOT", root):
                 self.assertEqual(validator.declared_binary_assets(), expected)
-                manifest = root / "plugins/engineering-workflow/.codex-plugin/plugin.json"
-                value = json.loads(manifest.read_text(encoding="utf-8"))
+                bundle = root / "plugins/engineering-workflow"
+                codex = bundle / ".codex-plugin/plugin.json"
+                claude = bundle / ".claude-plugin/plugin.json"
+                value = json.loads(codex.read_text(encoding="utf-8"))
                 value["interface"]["logo"] = "./../outside.png"
-                manifest.write_text(json.dumps(value), encoding="utf-8")
+                codex.write_text(json.dumps(value), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "unsafe Codex icon path"):
+                    validator.declared_binary_assets()
+
+                icon = "./skills/engineering-workflow/assets/brand/logo.png"
+                value["interface"]["logo"] = icon
+                codex.write_text(json.dumps(value), encoding="utf-8")
+                for invalid in (
+                    None, {}, icon[2:], "./../outside.png", "/outside.png", r".\skills\logo.png",
+                    "https://example.com/logo.png", "./assets/logoDark.png",
+                ):
+                    with self.subTest(icon=invalid):
+                        claude.write_text(json.dumps({"icon": invalid}), encoding="utf-8")
+                        with self.assertRaisesRegex(ValueError, "packaged Codex logo"):
+                            validator.declared_binary_assets()
+
+                claude.write_text(json.dumps({"icon": icon}), encoding="utf-8")
+                self.assertEqual(validator.declared_binary_assets(), expected)
+                value["interface"]["logo"] = "./assets/logoDark.png"
+                codex.write_text(json.dumps(value), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "packaged Codex logo"):
+                    validator.declared_binary_assets()
+                value["interface"]["logo"] = icon
+                codex.write_text(json.dumps(value), encoding="utf-8")
+
+                logo = bundle / icon
+                outside = root / "outside.png"
+                logo.rename(outside)
+                with self.assertRaisesRegex(ValueError, "missing Claude icon"):
+                    validator.declared_binary_assets()
+                logo.symlink_to(outside)
+                with self.assertRaisesRegex(ValueError, "symlink.*Claude icon"):
+                    validator.declared_binary_assets()
+                logo.unlink()
+                brand = logo.parent
+                brand.rmdir()
+                outside_dir = root / "outside"
+                outside_dir.mkdir()
+                outside.rename(outside_dir / "logo.png")
+                brand.symlink_to(outside_dir, target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, "symlink.*Claude icon"):
                     validator.declared_binary_assets()
 
 

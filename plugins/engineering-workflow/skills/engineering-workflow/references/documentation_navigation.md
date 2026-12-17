@@ -6,7 +6,7 @@ Use this owner for documentation discovery, authoring, maintenance, and explicit
 
 At a new repository session or material context recovery, obtain one compact map of durable documents and current owners. Reuse an equivalent current map already available in context. Read `PLANS.md` for task recovery, then expand the branches relevant to the task; do not reconstruct the execution transcript or load every document.
 
-Run `scripts/documentation_navigation.py map --repo-root <repository>` from the installed skill. Use `--root <relative-directory>` for explicit additional roots, `--subtree <relative-path>` to expand a branch, and `--format json` for structured consumers. The source skill repository also includes `skill/engineering-workflow/references` as a documentation root; it does not move or copy installed contracts into `docs`.
+From the installed skill directory, run `python3 scripts/documentation_navigation.py map --repo-root <repository>`. Repeat `--root <relative-directory>` to replace the configured or default roots with an explicit set. Use `--subtree <relative-path>` to expand a branch and `--format json` for structured consumers. The default map for the skill's source repository includes `skill/engineering-workflow/references` alongside `docs`.
 
 The default view contains at most 120 visible nodes and 8192 UTF-8 bytes. Archive, generated, and vendor branches remain discoverable as collapsed categories with counts and expansion hints. A map shows paths, ownership evidence, and omissions, not document bodies or proof that a linked instruction has been read. Load applicable owners before acting. Truncated or unreadable discovery is not a complete overview.
 
@@ -24,7 +24,7 @@ Navigation indexes own no engineering invariant. Generate mechanically recoverab
 
 When an authorized change alters documented behavior, interfaces, operations, constraints, owners, paths, or important durable facts, update the affected documents and navigation in the same task. Before delivery, compare their claims with the changed implementation and required evidence. A timestamp, hash, passing link check, or matching workflow version does not establish semantic accuracy.
 
-Use `scripts/documentation_navigation.py check --repo-root <repository>` for managed navigation and local Markdown links. Review newly broken affected links and unresolved owner routes before delivery. Preexisting unrelated document findings remain separately reported rather than causing a sweep of unrelated prose. Unsupported syntax or incomplete discovery must be reported honestly.
+From the installed skill directory, run `python3 scripts/documentation_navigation.py check --repo-root <repository>` for managed navigation and local Markdown links. Repeat `--changed-path <repository-relative-path>` to identify the affected files for a change-scoped check. Review newly broken affected links and unresolved owner routes before delivery. Report unrelated preexisting findings, unsupported syntax, and incomplete discovery with their scope.
 
 Do not touch unchanged documents, create activity-only state records, or repeat complete inventories solely because a milestone or worker return occurred. Keep archive context historical and expand it only for relevant evidence. Preserve custom plan archive graphs through `planning_and_backlog.md` rather than creating competing index owners.
 

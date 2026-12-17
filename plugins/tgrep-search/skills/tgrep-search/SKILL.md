@@ -4,7 +4,7 @@ description: Search a local source tree efficiently with the tgrep trigram index
 license: MIT
 metadata:
   compatibility: Codex, Claude Code, OpenCode, and terminal-capable agents
-  tested_tgrep_version: 1.2.7
+  tested_tgrep_version: 1.3.2
 ---
 
 # tgrep Search
@@ -52,7 +52,7 @@ setup and normal authorization permits it.
    checkout, or a platform-appropriate official GitHub Release. Verify
    `tgrep --help` afterwards. Do not substitute a similarly named package or an
    unverified binary. Respect the agent's normal installation and approval
-   boundary. This guidance is checked against tgrep 1.2.7; inspect the installed
+   boundary. This guidance is checked against tgrep 1.3.2; inspect the installed
    version/help before using newer modes. Keep an existing package-manager
    installation under that manager rather than overwriting its executable.
 2. Index only the assigned workspace or another explicitly approved root. An
@@ -116,9 +116,10 @@ unreliable, use the on-disk index and rebuild it after relevant edits.
 
 ### Search deliberately
 
-Place flags before `--`, then provide the pattern and an explicit root. This
-prevents an accidental subcommand when searching for words such as `index` or
-`serve`:
+Place flags before `--`. With a positional pattern, put it after `--` and
+follow it with explicit search paths. The separator prevents patterns such as
+`index` or `serve` from being interpreted as subcommands. With `-e` or `-f`,
+all positional arguments are search paths.
 
 ```bash
 # Small or one-off search, including hidden files, without index setup.
@@ -133,21 +134,47 @@ tgrep --index-path .tgrep-index -g 'src/**' -C 3 -- 'TODO|FIXME' .
 
 # Machine-readable locations for another tool or agent step.
 tgrep --index-path .tgrep-index --json -F -- 'public contract' docs
+
+# Search for either literal symbol under the same root.
+tgrep --index-path .tgrep-index -F -e 'parse_config' -e 'load_config' -- src
+
+# Take a sample of matching lines with same-line excerpts.
+tgrep --index-path .tgrep-index --max-results 20 --match-context 15 -- 'parse_config' src
 ```
 
 - Use `-F` for literal user text, symbols, paths, and values; use regex only
   when needed. Use `-S` for smart case.
+- Repeat `-e PATTERN` or `-f FILE` to search alternatives. Pattern files take
+  one pattern per line verbatim, including blank lines that match every line.
+  For related regex alternatives, keep a shared literal prefix in the
+  expression, as in `React\.(useImperativeHandle|useReducer)`. tgrep 1.3.2
+  can narrow indexed candidates using both the prefix and the alternatives.
 - For a broad question, use `-l` first, then search matching files with `-C 2`
   or `-C 3`. Narrow with `-t` or `-g` before truncating output with `-m`.
 - Keep the command's result bounded for the receiving agent: start with a
   narrow root or `-l`, then inspect selected locations. Do not solve broad
   output by silently dropping arbitrary matches.
+- For a sample, `--max-results N` stops after the whole file containing the
+  Nth matching source line, so the output can exceed N. Use `-m` for a
+  matching-line limit per file. A shared daemon or a search with `--sort`
+  still searches all candidates before applying `--max-results`. The flag
+  conflicts with `-l`, `--files-without-match`, `-c`, `--count-matches`,
+  `-q`, and `--files`. A limited sample cannot establish exhaustive coverage.
+- For long lines, `--match-context N` implies `-o` and displays each match
+  with up to N Unicode characters on either side on the same line. Excerpts
+  can overlap. Positions still identify the match, and `--json` preserves
+  its full-line events and byte offsets.
 - Use `-q` for a yes/no check, `--files` for an indexed inventory, and
   `--json` or `--vimgrep` for location-aware automation. Preserve stderr and
   the exit code: `0` is a match, `1` is no match, and `2` is an error.
 - A read error can accompany partial matches and exit `2`; never convert that
   into success or an exhaustive absence claim. Do not suppress diagnostics to
   manufacture a complete result.
+- Ordinary server searches can emit rows while the query is still running.
+  Wait for exit and inspect diagnostics before using the results as complete.
+  An interrupted stream can leave valid rows on stdout and still fail. If
+  a narrower retry or direct scan is needed, treat it as a new query so the
+  partial results do not get counted twice.
 - Use `--stats` to see whether a query is broad enough to merit better scoping
   or an index.
 
@@ -177,11 +204,13 @@ applied.
   walks automatically for these options. A positive glob cannot reinclude
   ignored files in indexed mode; use a scan if those files are in scope.
 - Indexes omit non-UTF-8 names and, outside Windows, names containing a
-  backslash, with a warning. Use `--no-index` or `rg` to cover those paths;
-  absence in the index does not prove absence from the workspace.
+  backslash, with a warning. Ordinary reconciliation can update the rest of
+  the index even when those paths are present. Genuine discovery or read
+  failures can still leave the prior index in service. Use `--no-index` or
+  `rg` to cover omitted paths.
 
 For other flags and mode differences, consult the
-[official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.2.7/README.md)
+[official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.2/README.md)
 rather than assuming complete ripgrep equivalence. Older binaries may reject
 the current index format; a downgrade requires rebuilding with the older
 binary, preferably in a separate index directory, not deleting shared storage.

@@ -407,6 +407,7 @@ def planned_explicit_index_writes(
     layout: ArchiveLayout,
     *,
     extra_files: set[str] | None = None,
+    pending_indexes: dict[str, bytes] | None = None,
 ) -> dict[str, bytes]:
     if not layout.explicit:
         raise LifecycleError("archive_ownership_ambiguous", "Explicit index planning requires an explicit layout")
@@ -423,7 +424,11 @@ def planned_explicit_index_writes(
     }
     child = leaf
     for parent in layout.indexes[1:]:
-        existing = _read(root / parent) if (root / parent).exists() else ""
+        # A shared parent can already have new navigation links in this same migration.
+        if pending_indexes and parent in pending_indexes:
+            existing = pending_indexes[parent].decode("utf-8")
+        else:
+            existing = _read(root / parent) if (root / parent).exists() else ""
         body = _managed_body(existing)
         if existing and body is None:
             raise LifecycleError("unmanaged_index_conflict", f"Existing {parent} has no managed index markers")

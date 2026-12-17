@@ -8,7 +8,7 @@ Use a published stable annotated SemVer release from the canonical source by def
 
 The installation-scoped policy is `automatic_stable` only after explicit selection, or `notify_only` when no policy was selected. Store policy, minimal check metadata, and proposal suppression outside targets and plugin caches. A target manifest cannot silently grant installation-update permission. At a new session, reuse a successful remote check for up to 24 hours; an explicit update or `--force-check` bypasses that cache. Do not create a background polling loop. Never cache an upstream failure as proof of currentness.
 
-Use `scripts/workflow_updates.py --repo-root <target> --install-path <active-skill> --refresh --platform <actual-host>` at repository entry to honor the selected installation policy and check cache. `--refresh` permits application only under explicit automatic policy; legacy notification-only policy remains check/proposal-only. Read-only check without `--refresh` is the default. With authorized automatic policy or an explicit update request, execute the existing trusted updater/native plugin path, re-resolve the active install path, verify version/provenance and byte identity, then reread the resulting skill and applicable references before dependent work. A mismatch or failed native update is not success. With multiple supported manifests, resolve the actual invoking platform rather than updating another client's installation implicitly.
+From the installed skill directory, run `python3 scripts/workflow_updates.py --repo-root <target> --install-path <active-skill> --refresh` at repository entry to honor the selected policy and check cache. Pass `--platform codex` or `--platform claude` for the established invoking client. Omit `--platform` on other hosts and use their supported installation path. `--refresh` permits application only under explicit automatic policy. The default check and `notify_only` policy can update the external policy cache and leave the installation and target unchanged. After an authorized update, re-resolve the active installation, verify version, provenance, and byte identity, then reread the resulting skill and applicable references before dependent work. A mismatch or failed native update remains unresolved.
 
 When upstream is unavailable, return `currentness: unknown` and continue ordinary work using the current installation. A local-only reread remains network-free. Dirty/divergent installations, alternate sources, downgrades, and runtime restrictions retain their existing boundaries.
 
@@ -47,7 +47,7 @@ If repository evidence cannot resolve real ambiguity, ask one targeted question 
 For `Refresh Loaded Skill`:
 
 1. Resolve the exact active skill path rather than guessing from similar folders.
-2. Run `update_installed_skill.py --check --format json` against the canonical upstream.
+2. From the installed skill directory, run `python3 scripts/update_installed_skill.py --install-path <active-skill> --check --format json` against the canonical upstream.
 3. Inspect `skill_content_changed`, `instructions_changed`, `version_change_kind`, `major_or_minor_version_changed`, `recommended_action`, `automatic_update_allowed`, and `confirmation_required`.
 4. If `recommended_action` is `refresh_loaded_skill`, reread the active `SKILL.md` and only the references needed for the task.
 5. If it is `update_installed_skill` and automatic update is allowed, invoke the same updater with `--apply`; do not ask the user to run it.
@@ -75,7 +75,7 @@ The agent, not the user, owns command selection:
 
 1. Translate the natural-language lifecycle prompt into the exact active install path and canonical source.
 2. Invoke check mode and parse the structured result.
-3. Invoke apply mode automatically only when the result recommends update and `automatic_update_allowed` is true. If an explicitly approved alternate source is used, bind apply to the exact `resolved_commit` returned by check.
+3. Invoke apply mode automatically only when the result recommends update and `automatic_update_allowed` is true. Bind apply to the reviewed `resolved_commit` with `--expected-commit`. For a native plugin update, also supply the reviewed `catalog_commit` with `--expected-catalog-commit` and select the invoking client with `--platform`.
 4. Preserve all refusal and approval states. Never turn `Refresh Loaded Skill` into downgrade approval, alternate-upstream confirmation, dirty-checkout cleanup, or target migration.
 5. Reread the resulting active installation and report the action actually taken.
 
@@ -95,6 +95,8 @@ The updater supports:
 - `--backup-dir`
 - `--confirm-alternate-upstream`
 - `--expected-commit`
+- `--expected-catalog-commit`
+- `--platform codex|claude`
 - `--format json`
 
 Alternate upstream apply requires explicit confirmation after structural inspection and diff summary, plus `--expected-commit <full-check-mode-commit>`. Apply resolves the ref again and refuses it if the commit differs from the reviewed value.

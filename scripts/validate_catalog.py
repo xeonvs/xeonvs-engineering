@@ -135,6 +135,21 @@ def declared_binary_assets() -> dict[Path, tuple[int, int]]:
         interface = manifest.get('interface')
         if not isinstance(interface, dict):
             fail(f'Codex interface metadata missing: {name}')
+        claude = read_json(bundle / '.claude-plugin/plugin.json')
+        if any(field in claude for field in (*ICON_FIELDS, 'brandColor')):
+            fail(f'unsupported Claude image metadata: {name}')
+        if 'icon' in claude:
+            expected_icon = f'./skills/{name}/assets/brand/logo.png'
+            if claude['icon'] != expected_icon or interface.get('logo') != expected_icon:
+                fail(f'Claude icon must reference the packaged Codex logo: {name}')
+            logo = bundle / expected_icon
+            for path in (logo, *logo.parents):
+                if path == ROOT:
+                    break
+                if path.is_symlink():
+                    fail(f'symlink is not allowed in Claude icon path: {name}')
+            if not logo.is_file():
+                fail(f'missing Claude icon: {name}')
         present = {field for field in ICON_FIELDS if field in interface}
         if present and present != set(ICON_FIELDS):
             fail(f'incomplete Codex icon metadata: {name}')
@@ -154,9 +169,6 @@ def declared_binary_assets() -> dict[Path, tuple[int, int]]:
                 fail(f'conflicting Codex icon path: {name}:{field}')
             validate_opaque_png(ROOT / public_path, ICON_FIELDS[field], f'{name}:{field}')
             assets[public_path] = ICON_FIELDS[field]
-        claude = read_json(bundle / '.claude-plugin/plugin.json')
-        if any(field in claude for field in (*ICON_FIELDS, 'brandColor')):
-            fail(f'unsupported Claude image metadata: {name}')
     return assets
 
 
