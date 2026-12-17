@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import posixpath
 import re
 import tempfile
 from datetime import date
@@ -19,6 +20,7 @@ from common import (
     parse_manifest_path_scalar,
     validate_plan_schema,
 )
+from documentation_navigation import markdown_destination_spans
 
 INDEX_START = INDEX_MARKER_START
 INDEX_END = INDEX_MARKER_END
@@ -835,6 +837,26 @@ def _compact_root(existing: str, title: str, archive_path: str | None) -> str:
     return preamble.rstrip() + "\n\n" + "\n\n".join(retained) + "\n"
 
 
+def _archive_links(text: str, archive_dir: str) -> str:
+    """Rebase paths from PLANS.md without opening any link target."""
+    chunks = []
+    cursor = 0
+    for start, end in markdown_destination_spans(text):
+        destination = text[start:end]
+        if start < cursor or re.match(r"^(?:[/\\#?]|[A-Za-z][A-Za-z0-9+.-]*:)", destination):
+            continue
+        path = re.split(r"[?#]", destination, maxsplit=1)[0]
+        relative = posixpath.relpath(path, archive_dir)
+        if path.endswith("/") and not relative.endswith("/"):
+            relative += "/"
+        # A filename with a colon must not become a URL scheme after prefix removal.
+        if ":" in relative.split("/", 1)[0]:
+            relative = "./" + relative
+        chunks.extend((text[cursor:start], relative))
+        cursor = start + len(path)
+    return "".join([*chunks, text[cursor:]])
+
+
 def close_plan(root: Path, disposition: str) -> dict[str, Any]:
     root = root.resolve()
     plans_path = root / "PLANS.md"
@@ -861,7 +883,7 @@ def close_plan(root: Path, disposition: str) -> dict[str, Any]:
         if (root / archive_relative).exists():
             raise LifecycleError("archive_exists", archive_relative)
         archived = re.sub(r"(?m)^Status:\s*ready_for_closure\s*$", "Status: done", text, count=1)
-        writes[archive_relative] = archived.encode("utf-8")
+        writes[archive_relative] = _archive_links(archived, layout.archive_path).encode("utf-8")
         extra_files.add(archive_relative)
     writes["PLANS.md"] = _compact_root(text, title, archive_relative).encode("utf-8")
     if disposition == "archive":

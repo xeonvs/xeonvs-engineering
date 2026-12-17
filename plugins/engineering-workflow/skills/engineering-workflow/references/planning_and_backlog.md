@@ -145,6 +145,8 @@ The close command changes the archived copy to `Status: done`. An archived v2 pl
 
 Use `archive` only when rationale, decision history, recovery design, validation evidence, or explicit retention has future value. Store it at `docs/archive/plans/YYYY-MM-DD-<slug>.md`. The archive operation and all index/root-plan changes are one transaction.
 
+Write relative Markdown destinations from the location of the root `PLANS.md`. During archive closure the lifecycle recalculates those paths only in the archived copy, using the actual archive directory. This includes links in earlier completion entries, inline images and reference definitions. Labels, titles, fragments, external URLs, code examples and the root plan keep their original meaning. Use the navigation check on the new archive and review unsupported syntax separately. Compact closure leaves destinations untouched.
+
 Post-close delivery does not masquerade as unfinished implementation. If a later external result invalidates the closed outcome, create or reopen a corrective active plan rather than rewriting historical evidence.
 
 ## Index Policy

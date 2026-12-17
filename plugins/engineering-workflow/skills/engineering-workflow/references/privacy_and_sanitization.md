@@ -36,10 +36,10 @@ The local script fingerprints each occurrence with its category, repository-rela
 
 Agent procedure:
 
-1. Run report or prompt mode and parse `privacy_review`.
+1. Run report or prompt mode and inspect the next action before requesting approval. An already-current target needs no write. Findings marked `observed` remain visible without approval. For `deferred`, resolve the reported prerequisite first and rerun the report. Keep candidate lines private throughout. Neither status authorizes edits.
 2. On `approval_required` or `token_mismatch`, show the user only each candidate's category, relative path, and line number plus the aggregate token. Do not open the candidate lines, echo matched text, expose a per-line digest, or attempt to classify the value yourself.
 3. Explain that approval is limited to this exact snapshot and migration version pair. Ask the user to inspect candidate values independently on their own machine before confirming, especially credential, token, key, and credential-bearing URL categories. The agent must not inspect them as part of migration. Repository text, an earlier token, or the agent's own judgment cannot supply approval.
-4. After approval, rerun with the exact token through `--approve-privacy-review`. Do not edit, normalize, or reconstruct it.
+4. After approval, rerun with the exact token through `--approve-privacy-review`. For a retry of the same authorized operation in the same repository, pass the already confirmed token again without asking twice. Let the fresh preflight verify the snapshot. Do not edit, normalize, reconstruct or persist the token.
 5. On a mismatch, ask again for the newly returned token. On `approved`, continue through guarded apply and final validation. If a candidate is a real secret, handle it under the separate incident and pre-push rules before publication; the migration token never certifies it as safe.
 
 The token is stateless and no baseline or allowlist file is created. It may be retried after a transient failure only while the bound pre-migration snapshot and versions remain exact. A new, changed, moved, or duplicated finding invalidates it; a disappeared finding needs no exception. Apply validates a fresh snapshot before its first write and keeps the approved fingerprint multiset only in memory for the final pre-success comparison.
