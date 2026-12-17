@@ -425,10 +425,10 @@ def _without_code(text: str, *, inline: bool = True) -> str:
     # Blank rather than remove to preserve locations for diagnostics.
     lines, fence, result = text.splitlines(keepends=True), None, []
     for line in lines:
-        marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        marker = re.match(r"^ {0,3}(?:> {0,4})*(`{3,}|~{3,})", line)
         if fence:
             result.append(re.sub(r"[^\r\n]", " ", line))
-            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence):
+            if marker and marker.group(1).startswith(fence) and not line[marker.end() :].strip():
                 fence = None
         elif marker:
             fence = marker.group(1)
@@ -450,21 +450,64 @@ def _destination(value: str) -> str | None:
     return target if target and not re.search(r"\s", target) else None
 
 
-def _markdown_links(text: str) -> tuple[list[tuple[str, int]], list[int]]:
+def _inline_end(source: str, start: int) -> int | None:
+    """Find a link's closing parenthesis outside angle destinations and quoted titles."""
+    depth, escaped, delimiter = 1, False, ""
+    for pos in range(start + 1, len(source)):
+        char = source[pos]
+        if char == "\n":
+            break
+        if not escaped:
+            if delimiter:
+                if char == delimiter:
+                    delimiter = ""
+            elif char == "<":
+                delimiter = ">"
+            elif char in "\"'" and source[pos - 1].isspace():
+                delimiter = char
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if not depth:
+                    return pos
+        escaped = char == "\\" and not escaped
+    return None
+
+
+def _scan_markdown_links(text: str) -> tuple[list[tuple[str, int]], list[int], list[tuple[int, int]]]:
+    """Collect diagnostic locations and raw destination spans, including definitions only once."""
     source = _without_code(text)
+    source = re.sub(r"<!--.*?-->", lambda m: re.sub(r"[^\n]", " ", m.group()), source, flags=re.DOTALL)
+    spans = []
+
+    def destination_at(start: int, end: int) -> str | None:
+        raw = source[start:end]
+        target = _destination(raw)
+        if target:
+            offset = start + raw.index(target)
+            if text[offset : offset + len(target)] == target:
+                spans.append((offset, offset + len(target)))
+        return target
+
     links, unsupported = [], []
     unsupported.extend(match.start() for match in re.finditer(r"(?<!\\)\[[^\n]*?(?<!\\)\[[^\n]*?(?<!\\)\]\]\(", source))
     unsupported.extend(match.start() for match in re.finditer(r"(?i)<(?:a|img)\b[^>]*\b(?:href|src)\s*=", source))
     definitions = {}
-    for match in re.finditer(r"(?m)^ {0,3}\[([^\]]+)\]:\s*(.+)$", source):
-        destination = _destination(match.group(2))
+    definition_lines = {}
+    for match in re.finditer(r"(?m)^ {0,3}(\[(?!\^)([^\]\n]+)\]):[ \t]*(?:\n[ \t]*)?(.+)$", source):
+        definition_lines[match.start(1)] = match.end()
+        destination = destination_at(*match.span(3))
         if destination is None:
             unsupported.append(match.start())
         else:
-            definitions[match.group(1).strip().casefold()] = destination
+            definitions[match.group(2).strip().casefold()] = destination
     occupied = 0
     for match in LINK_START_RE.finditer(source):
         if match.start() < occupied:
+            continue
+        if match.start() in definition_lines:
+            occupied = definition_lines[match.start()]
             continue
         start = match.end()
         if (
@@ -473,26 +516,18 @@ def _markdown_links(text: str) -> tuple[list[tuple[str, int]], list[int]]:
         ):
             continue
         if source[start : start + 1] == "(":
-            end, depth, escaped, angled = start + 1, 1, False, False
-            while end < len(source) and depth and source[end] != "\n":
-                char = source[end]
-                if not escaped:
-                    if char == "<":
-                        angled = True
-                    elif char == ">":
-                        angled = False
-                    elif char == "(" and not angled:
-                        depth += 1
-                    elif char == ")" and not angled:
-                        depth -= 1
-                escaped = char == "\\" and not escaped
-                end += 1
-            occupied = end
-            target = _destination(source[start + 1 : end - 1]) if depth == 0 else None
-            if target is None:
-                unsupported.append(match.start())
-            else:
+            # A linked image has two destinations, [![alt](image)](page).
+            for _ in range(2 if match.group(1).startswith("![") else 1):
+                end = _inline_end(source, start)
+                target = destination_at(start + 1, end) if end is not None else None
+                if target is None:
+                    unsupported.append(match.start())
+                    break
+                occupied = end + 1
                 links.append((re.sub(r"\\([() ])", r"\1", target), match.start()))
+                if not source.startswith("](", occupied):
+                    break
+                start = occupied + 1
         else:
             reference = re.match(r"\[([^\]\n]*)\]", source[start:])
             label = (reference.group(1) or match.group(1)) if reference else match.group(1)
@@ -503,7 +538,17 @@ def _markdown_links(text: str) -> tuple[list[tuple[str, int]], list[int]]:
                 unsupported.append(match.start())
             if reference:
                 occupied = start + reference.end()
+    return links, unsupported, spans
+
+
+def _markdown_links(text: str) -> tuple[list[tuple[str, int]], list[int]]:
+    links, unsupported, _ = _scan_markdown_links(text)
     return links, unsupported
+
+
+def markdown_destination_spans(text: str) -> list[tuple[int, int]]:
+    """Offsets in the original text, excluding labels, wrappers, titles and code examples."""
+    return sorted(_scan_markdown_links(text)[2])
 
 
 def _anchors(text: str) -> set[str]:

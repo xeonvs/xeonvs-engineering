@@ -4,13 +4,13 @@
   "bundles": [
     {
       "name": "engineering-workflow",
-      "version": "0.12.0",
+      "version": "0.12.1",
       "source_repository": "https://github.com/xeonvs/codex-engineering-workflow",
       "source_policy": "latest-tag",
-      "source_ref": "v0.12.0",
-      "source_commit": "1e7ea357d8fbdf7265af86f48b881a6eb36e8ccf",
+      "source_ref": "v0.12.1",
+      "source_commit": "a10a0885862878bf2c28d2b251f2f443324e8561",
       "source_path": "plugins/engineering-workflow",
-      "bundle_sha256": "d51171a88b14dfcb18e3467b74e545faec97ed09b17028266712946a2ce70660"
+      "bundle_sha256": "992b7ddb3945a621ed7e3f4ec0107debcf6b06c6c8237e310bd33e0d4f873e4e"
     },
     {
       "name": "tgrep-search",

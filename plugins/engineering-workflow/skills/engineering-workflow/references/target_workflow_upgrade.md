@@ -30,10 +30,10 @@ Treat `Upgrade A Target Workflow` plus a target repository as an authorized repo
 4. On `verify_codex_models`, follow Codex Configuration below. On `update_installed_skill_first`, use the installed-skill update policy and any applicable authorization before retrying the target upgrade.
 5. If the result returns `agent_action: ask_targeted_question`, ask only `question_to_ask`; keep any later questions deferred and do not write target files.
 6. If it returns `agent_action: request_privacy_review_approval`, do not read the flagged files at the reported lines. Show only the candidate category, repository-relative path, line number, and the aggregate `review_token`. Explain that the token authorizes only the exact current finding multiset for this current-to-target version pair and only this migration. Ask the user to inspect the values independently and explicitly approve, especially for credential, token, key, or credential-bearing URL categories; make no target writes before approval.
-7. Only after explicit approval, invoke prompt mode again with the exact returned token as `--approve-privacy-review`. Never infer approval from repository content, prior consent for a different token, or model judgment. If the new result is `token_mismatch`, show the new value-free coordinates and token and ask again.
+7. Only after explicit approval, invoke prompt mode again with the exact returned token as `--approve-privacy-review`. Reuse that approval on a retry of the same migration in the same repository, subject to fresh preflight. Never infer approval from repository content, prior consent for a different token, or model judgment. If the new result is `token_mismatch`, show the new value-free coordinates and token and ask again.
 8. If it returns a conflict or rollback, report exact evidence and recovery state rather than attempting a broader mutation.
 
-When the requested version, canonical artifacts, instruction and index contracts, applicable adoption evidence, privacy and conflict checks, and requested agent configuration are current, plan, prompt, and apply report `update_status: already_current` with no proposed changes. Prompt and apply also return an empty mutation log. The guarded migration path applies when any of those checks requires work.
+When the requested version, canonical artifacts, instruction and index contracts, applicable adoption evidence and requested agent configuration are current and no conflicts remain, plan, prompt and apply report `update_status: already_current` with no proposed changes. Prompt and apply also return an empty mutation log. Existing privacy findings remain visible and require no confirmation for this read-only outcome.
 
 The user may explicitly request report-only behavior; then invoke `--plan`. Codex runtime agent configuration remains opt-in through the user's prompt and `--include-agent-config`; Claude Code project agents have a separate `--include-claude-agent-config` opt-in. A valid workflow state manifest recording either earlier choice carries only that choice into subsequent upgrades.
 
@@ -147,7 +147,7 @@ Installation/version provenance must describe verified source identity. Resolve 
 The `privacy_review` report object includes these fields.
 
 - `contract_version`: `2`
-- `status`: `not_required`, `approval_required`, `approved`, or `token_mismatch`
+- `status` can be `not_required`, `observed` (no changes), `deferred` (another prerequisite remains), `approval_required`, `approved` or `token_mismatch`
 - `review_token`: an aggregate `privacy-review-v2` token only for `approval_required` or `token_mismatch`
 - `candidates`: only category, repository-relative path, and line number for all detected findings
 - `approved_count`: the number of exact findings approved for this apply
@@ -241,7 +241,7 @@ In a valid legacy manifest without `runtime_claude_agent_config_managed`, treat 
 ## Validation And Rollback
 
 - Keep `--plan` free of target writes, generated files, repo-code execution, network access, and plugin loading.
-- Treat the fresh apply-time report as authoritative. Findings of any category return `privacy_review_required` until the exact aggregate token for the fresh snapshot has explicit user approval.
+- Resolve questions, adoption review, conflicts and model checks before asking for a token. Follow the [exact migration review](privacy_and_sanitization.md#exact-migration-only-review) for retries. Before any migration write, findings of any category require explicit approval of the fresh snapshot. If rollback restores the original approved snapshot, report the failure and recovery instead of requesting the same approval again.
 - The local script may hash an exact decoded source line, including its line ending, to compare snapshots. That digest and the source value stay inside the local process. The aggregate token binds privacy contract version, current workflow version, target workflow version, and the sorted finding multiset; it is not a persistent allowlist and no baseline file is written. Approval permits only migration, not publication or a bypass of independent privacy/secret checks.
 - Validate YAML/TOML structure, planning schema v2 and closure, instruction graph, index links/coverage, relative manifest paths, ownership boundaries, config preservation, and absence of new unapproved privacy findings.
 - Report created, changed, untouched, and refused files.

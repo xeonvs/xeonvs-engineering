@@ -260,6 +260,8 @@ def _evaluate_privacy_review(
     current_workflow_version: str,
     target_version: str,
     approved_token: str | None,
+    *,
+    inactive_status: str | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, int | str]], Counter[PrivacyFingerprint]]:
     detailed = scan_public_tree_with_fingerprints(root)
     candidates = [_public_privacy_finding(finding) for finding in detailed]
@@ -271,6 +273,18 @@ def _evaluate_privacy_review(
                 "status": "not_required",
                 "review_token": None,
                 "candidates": [],
+                "approved_count": 0,
+            },
+            [],
+            empty,
+        )
+    if inactive_status is not None:
+        return (
+            {
+                "contract_version": PRIVACY_REVIEW_CONTRACT_VERSION,
+                "status": inactive_status,
+                "review_token": None,
+                "candidates": candidates,
                 "approved_count": 0,
             },
             [],
@@ -745,10 +759,8 @@ def _documentation_validation(
     return result
 
 
-def _manifest_version(path: Path) -> str | None:
-    if not path.is_file():
-        return None
-    match = re.search(r"(?m)^skill_version:\s*[\"']?([^\s\"']+)", _read(path))
+def _manifest_version(state_text: str) -> str | None:
+    match = re.search(r"(?m)^skill_version:\s*[\"']?([^\s\"']+)", state_text)
     return match.group(1) if match else None
 
 
@@ -991,6 +1003,9 @@ def build_migration_report(
     approved_privacy_review: str | None = None,
     include_claude_agent_config: bool = False,
     reviewed_change_ids: list[str] | None = None,
+    *,
+    available_codex_models: tuple[str, ...] = (),
+    _defer_privacy_review: bool = False,
 ) -> dict[str, Any]:
     target_version = _validate_target_version(target_version)
     root = repo.resolve()
@@ -1181,16 +1196,8 @@ def build_migration_report(
     )
     protected = sorted(protected)
     current_workflow_version = (
-        _manifest_version(root / STATE_MANIFEST_PATH)
-        if not _first_symlink_component(root, STATE_MANIFEST_PATH)
-        else None
+        _manifest_version(state_text) if not _first_symlink_component(root, STATE_MANIFEST_PATH) else None
     ) or "unknown"
-    privacy_review, privacy_findings, _approved_fingerprints = _evaluate_privacy_review(
-        root,
-        current_workflow_version,
-        target_version,
-        approved_privacy_review,
-    )
     report = {
         "success": not any(
             item["type"] in blocking_types or item.get("requires_decision") == "true" for item in conflicts
@@ -1210,8 +1217,6 @@ def build_migration_report(
         "release_adoption": adoption,
         "documentation_navigation": _documentation_validation(root, target_version),
         "archive_indexes": check_plan_lifecycle(root)["archive_indexes"],
-        "privacy_findings": privacy_findings,
-        "privacy_review": privacy_review,
         "proposed_changes": proposed,
         "preserved_agent_configs": preserved_agent_configs,
         "required_codex_models": required_codex_models,
@@ -1229,9 +1234,25 @@ def build_migration_report(
         "include_agent_config": include_agent_config,
         "include_claude_agent_config": include_claude_agent_config,
     }
+    inactive_privacy_status = None
     if _already_current(report, include_agent_config, root):
         report["proposed_changes"] = []
         report["update_status"] = "already_current"
+        inactive_privacy_status = "observed"
+    else:
+        blocker = _migration_blocker(report, available_codex_models)
+        report.update(blocker)
+        if blocker or _defer_privacy_review:
+            inactive_privacy_status = "deferred"
+    privacy_review, privacy_findings, _approved_fingerprints = _evaluate_privacy_review(
+        root,
+        current_workflow_version,
+        target_version,
+        approved_privacy_review,
+        inactive_status=inactive_privacy_status,
+    )
+    report["privacy_findings"] = privacy_findings
+    report["privacy_review"] = privacy_review
     return report
 
 
@@ -1281,7 +1302,6 @@ def _already_current(report: dict[str, Any], include_agent_config: bool, root: P
     return (
         report["success"]
         and not report["conflicts"]
-        and not report["privacy_findings"]
         and report["current_workflow_version"] == report["target_version"]
         and all(topology[name] for name in required_artifacts)
         and report["instruction_contract"]["success"]
@@ -1314,10 +1334,47 @@ def _already_current_result(report: dict[str, Any], *, mode: str) -> dict[str, A
             "plan_schema": True,
             "instruction_contract": True,
             "archive_indexes": True,
-            "privacy": True,
+            "privacy": None if report["privacy_review"]["candidates"] else True,
             "toml": True,
         },
     }
+
+
+def _migration_blocker(report: dict[str, Any], available_codex_models: tuple[str, ...]) -> dict[str, Any]:
+    if report["required_user_questions"]:
+        return {
+            "update_status": "question_required",
+            "agent_action": "ask_targeted_question",
+            "question_to_ask": report["required_user_questions"][0],
+        }
+    if report["release_adoption"]["adoption_status"] == "runtime_upgrade_required":
+        return {"update_status": "runtime_upgrade_required", "agent_action": "update_installed_skill_first"}
+    if report["release_adoption"]["pending_change_ids"]:
+        return {"update_status": "release_adoption_review_required", "agent_action": "review_release_adoption"}
+    if not report["success"]:
+        reviewable_instruction_types = {"instruction_migration_required", "guard_missing"}
+        non_instruction_blockers = {
+            "unrelated_active_plan",
+            "invalid_codex_config",
+            "instruction_conflict",
+            "index_migration_required",
+        }
+        if report["include_agent_config"]:
+            non_instruction_blockers.update({"conflicting_max_depth", "unsupported_inline_agents"})
+        if report["instruction_contract"]["status"] in reviewable_instruction_types and not any(
+            finding["type"] in non_instruction_blockers or finding.get("requires_decision") == "true"
+            for finding in report["conflicts"]
+        ):
+            return {"update_status": "instruction_migration_required", "agent_action": "review_instruction_migration"}
+        return {"update_status": "conflict", "agent_action": "stop_on_conflict"}
+    missing_models = sorted(set(report["required_codex_models"]).difference(available_codex_models))
+    if missing_models:
+        return {
+            "update_status": "codex_model_availability_required",
+            "agent_action": "verify_codex_models",
+            "unverified_codex_models": missing_models,
+        }
+    return {}
 
 
 def _migration_plan(
@@ -1646,56 +1703,15 @@ def apply_migration(
         approved_privacy_review,
         include_claude_agent_config,
         reviewed_change_ids,
+        available_codex_models=available_codex_models,
+        _defer_privacy_review=True,
     )
     include_agent_config = report["include_agent_config"]
     include_claude_agent_config = report["include_claude_agent_config"]
-    privacy_review, privacy_findings, approved_fingerprints = _evaluate_privacy_review(
-        root,
-        report["current_workflow_version"],
-        target_version,
-        approved_privacy_review,
-    )
-    report = {
-        **report,
-        "privacy_findings": privacy_findings,
-        "privacy_review": privacy_review,
-    }
-    if report["required_user_questions"]:
-        return {**report, "success": False, "mode": "apply", "update_status": "question_required", "mutation_log": []}
-    if report["privacy_findings"]:
-        return {
-            **report,
-            "success": False,
-            "mode": "apply",
-            "update_status": "privacy_review_required",
-            "mutation_log": [],
-            "validation_result": {"success": False, "privacy": False},
-        }
-    if report["release_adoption"]["pending_change_ids"]:
-        return {
-            **report,
-            "success": False,
-            "mode": "apply",
-            "update_status": "release_adoption_review_required",
-            "agent_action": "review_release_adoption",
-            "mutation_log": [],
-        }
-    if not report["success"]:
-        return {**report, "success": False, "mode": "apply", "update_status": "conflict", "mutation_log": []}
-    missing_models = sorted(set(report["required_codex_models"]).difference(available_codex_models))
-    if missing_models:
-        return {
-            **report,
-            "success": False,
-            "mode": "apply",
-            "update_status": "codex_model_availability_required",
-            "agent_action": "verify_codex_models",
-            "unverified_codex_models": missing_models,
-            "mutation_log": [],
-        }
     if report.get("update_status") == "already_current":
         return _already_current_result(report, mode="apply")
-
+    if report.get("agent_action"):
+        return {**report, "success": False, "mode": "apply", "mutation_log": []}
     try:
         secure_root = _SecureRoot(root, expected_root_identity)
     except MigrationConflict as exc:
@@ -1706,7 +1722,7 @@ def apply_migration(
             "update_status": exc.code,
             "errors": [{"code": exc.code, "message": str(exc)}],
             "mutation_log": [],
-            "validation_result": {"success": False, "privacy": True},
+            "validation_result": {"success": False, "privacy": None},
         }
 
     with secure_root as secure:
@@ -1724,6 +1740,17 @@ def apply_migration(
                 data = secure.read_bytes(relative, missing_ok=True)
                 if data is not None:
                     protected_snapshots[relative] = data
+            secure.assert_identity()
+            privacy_review, privacy_findings, approved_fingerprints = _evaluate_privacy_review(
+                root,
+                report["current_workflow_version"],
+                target_version,
+                approved_privacy_review,
+            )
+            secure.assert_identity()
+            current_version = _manifest_version(secure.read_text(STATE_MANIFEST_PATH, missing_ok=True)) or "unknown"
+            if current_version != report["current_workflow_version"]:
+                raise MigrationConflict("target_state_changed", "Workflow version changed during migration preflight")
         except MigrationConflict as exc:
             return {
                 **report,
@@ -1732,7 +1759,19 @@ def apply_migration(
                 "update_status": exc.code,
                 "errors": [{"code": exc.code, "message": str(exc)}],
                 "mutation_log": [],
-                "validation_result": {"success": False, "privacy": True},
+                "validation_result": {"success": False, "privacy": None},
+            }
+
+        report["privacy_findings"] = privacy_findings
+        report["privacy_review"] = privacy_review
+        if privacy_findings:
+            return {
+                **report,
+                "success": False,
+                "mode": "apply",
+                "update_status": "privacy_review_required",
+                "mutation_log": [],
+                "validation_result": {"success": False, "privacy": False},
             }
 
         def read(relative: str) -> str:
@@ -1952,12 +1991,16 @@ def apply_migration(
             failure_privacy_review = report["privacy_review"]
             failure_privacy_findings = final_privacy_findings or report["privacy_findings"]
             if code == "privacy_review_required" and not rollback_failed:
-                failure_privacy_review, failure_privacy_findings, _ignored = _evaluate_privacy_review(
+                failure_privacy_review, remaining_findings, _ignored = _evaluate_privacy_review(
                     root,
                     report["current_workflow_version"],
                     target_version,
-                    None,
+                    approved_privacy_review,
                 )
+                if remaining_findings:
+                    failure_privacy_findings = remaining_findings
+                else:
+                    update_status = "rolled_back"
             return {
                 **report,
                 "privacy_findings": failure_privacy_findings,
@@ -2013,89 +2056,14 @@ def execute_prompt_upgrade(
         approved_privacy_review,
         include_claude_agent_config,
         reviewed_change_ids,
+        available_codex_models=available_codex_models,
+        _defer_privacy_review=True,
     )
-    include_agent_config = report["include_agent_config"]
-    if report["required_user_questions"]:
+    if report.get("agent_action"):
         return {
             **report,
             "success": False,
             "mode": "prompt",
-            "update_status": "question_required",
-            "agent_action": "ask_targeted_question",
-            "question_to_ask": report["required_user_questions"][0],
-            "report_reviewed": True,
-            "mutation_log": [],
-        }
-    if report["privacy_findings"]:
-        approval_required = report["privacy_review"]["status"] in {
-            "approval_required",
-            "token_mismatch",
-        }
-        return {
-            **report,
-            "success": False,
-            "mode": "prompt",
-            "update_status": "privacy_review_required",
-            "agent_action": ("request_privacy_review_approval" if approval_required else "report_privacy_findings"),
-            "report_reviewed": True,
-            "mutation_log": [],
-        }
-    if report["release_adoption"]["adoption_status"] == "runtime_upgrade_required":
-        return {
-            **report,
-            "success": False,
-            "mode": "prompt",
-            "update_status": "runtime_upgrade_required",
-            "agent_action": "update_installed_skill_first",
-            "report_reviewed": True,
-            "mutation_log": [],
-        }
-    if report["release_adoption"]["pending_change_ids"]:
-        return {
-            **report,
-            "success": False,
-            "mode": "prompt",
-            "update_status": "release_adoption_review_required",
-            "agent_action": "review_release_adoption",
-            "report_reviewed": True,
-            "mutation_log": [],
-        }
-    reviewable_instruction_types = {"instruction_migration_required", "guard_missing"}
-    non_instruction_blockers = {
-        "unrelated_active_plan",
-        "invalid_codex_config",
-        "instruction_conflict",
-        "index_migration_required",
-    }
-    if include_agent_config:
-        non_instruction_blockers.update({"conflicting_max_depth", "unsupported_inline_agents"})
-    instruction_review_only = not any(
-        finding["type"] in non_instruction_blockers
-        or (finding.get("requires_decision") == "true" and finding["type"] not in reviewable_instruction_types)
-        for finding in report["conflicts"]
-    )
-    if (
-        not report["success"]
-        and not report["required_user_questions"]
-        and instruction_review_only
-        and report["instruction_contract"]["status"] in reviewable_instruction_types
-    ):
-        return {
-            **report,
-            "success": False,
-            "mode": "prompt",
-            "update_status": "instruction_migration_required",
-            "agent_action": "review_instruction_migration",
-            "report_reviewed": True,
-            "mutation_log": [],
-        }
-    if not report["success"]:
-        return {
-            **report,
-            "success": False,
-            "mode": "prompt",
-            "update_status": "conflict",
-            "agent_action": "stop_on_conflict",
             "report_reviewed": True,
             "mutation_log": [],
         }
@@ -2110,35 +2078,30 @@ def execute_prompt_upgrade(
     applied = apply_migration(
         repo,
         target_version,
-        include_agent_config,
+        report["include_agent_config"],
         approved_privacy_review,
         include_claude_agent_config,
         reviewed_change_ids,
         available_codex_models=available_codex_models,
     )
-    if applied.get("update_status") == "question_required":
-        agent_action = "ask_targeted_question"
+    if applied.get("agent_action"):
+        agent_action = applied["agent_action"]
     elif applied.get("update_status") == "privacy_review_required":
         agent_action = (
             "request_privacy_review_approval"
             if applied.get("privacy_review", {}).get("status") in {"approval_required", "token_mismatch"}
             else "report_privacy_findings"
         )
-    elif applied.get("update_status") == "codex_model_availability_required":
-        agent_action = "verify_codex_models"
     elif applied.get("success"):
         agent_action = "complete_and_validate"
     else:
         agent_action = "report_failure_and_recovery"
-    result = {
+    return {
         **applied,
         "mode": "prompt",
         "agent_action": agent_action,
         "report_reviewed": True,
     }
-    if agent_action == "ask_targeted_question" and applied.get("required_user_questions"):
-        result["question_to_ask"] = applied["required_user_questions"][0]
-    return result
 
 
 def main() -> int:
@@ -2150,7 +2113,7 @@ def main() -> int:
     mode.add_argument("--plan", action="store_true")
     mode.add_argument("--apply", action="store_true")
     mode.add_argument("--prompt", action="store_true")
-    parser.add_argument("--target-version", default="0.12.0")
+    parser.add_argument("--target-version", default="0.12.1")
     parser.add_argument("--reviewed-change", action="append", default=[])
     parser.add_argument("--include-agent-config", action="store_true")
     parser.add_argument(
@@ -2196,6 +2159,7 @@ def main() -> int:
                 args.approve_privacy_review,
                 args.include_claude_agent_config,
                 args.reviewed_change,
+                available_codex_models=tuple(args.available_codex_model),
             )
     except MigrationConflict as exc:
         selected_mode = "prompt" if args.prompt else ("apply" if args.apply else "plan")
