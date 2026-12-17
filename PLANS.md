@@ -6,6 +6,7 @@ Use this file for active, blocked, ready-for-closure, or recently completed exec
 
 ## Recently Completed
 
+- [x] 2026-12-17: Completed marketplace 1.0.16. [Sync PR #33](https://github.com/xeonvs/xeonvs-engineering/pull/33) imported workflow 0.12.1 unchanged and retained tgrep-search 1.2.0. All 16 tests, provenance, security, CI and release checksum passed. The archive matches the tag. Codex and Claude Code enabled the byte-identical workflow plugin.
 - [x] 2026-12-17: Completed Marketplace 1.0.15. [Sync PR #31](https://github.com/xeonvs/xeonvs-engineering/pull/31) imported workflow 0.12.0 and tgrep-search 1.2.0 byte-for-byte. All 16 tests, CI, provenance, security, archive checksum and installed comparisons passed. Both clients enabled both plugins. Claude Code 2.1.345 showed the text card without plugin errors. Its directory check accepted the packaged logos. GitHub accepted log cleanup for 137 older runs.
 - [x] 2026-11-17: Completed Verified Plugin Import And Marketplace 1.0.13. [Native sync and PR #28](https://github.com/xeonvs/xeonvs-engineering/pull/28) imported the exact source release trees for engineering-workflow 0.11.0 and tgrep-search 1.1.1. All 16 catalog tests, recorded-source and archive verification, package validation, public-content and secret scans and exact-head CI passed. Both native marketplaces resolve the [released snapshot](https://github.com/xeonvs/xeonvs-engineering/releases/tag/v1.0.13). Both plugins are enabled in Codex and Claude Code and their installed files match the snapshot.
 - [x] 2026-10-21: Completed Import tgrep-search 1.1.0 And Release Marketplace 1.0.12. [Native sync/merge PR #26](https://github.com/xeonvs/xeonvs-engineering/pull/26) imported exact source v1.1.0; [catalog release](https://github.com/xeonvs/xeonvs-engineering/releases/tag/v1.0.12) archive checksum is 5fb202fe7504afbc7d486288b976a8879b2705f28e99b3aa49feb6a56e4e1ae1. Sixteen tests, recorded-source verifier, strict Claude validation, exact-head CI, public-tree and redacted tree/all-ref secret gates passed. Engineering-workflow 0.10.0 bytes/provenance unchanged. Updated setup-python v7.0.0 and CI Python 3.15; other Actions verified current. Both native marketplaces resolve released commit ae012575baf84d8587bc59fbcfc19c19cc02014b; enabled tgrep plugins match released content, excluding only Claude-owned .in_use metadata. Checked compact closure completed; no ongoing monitor created.
@@ -15,7 +16,6 @@ Use this file for active, blocked, ready-for-closure, or recently completed exec
 - [x] 2026-09-20: Completed Marketplace Repository Audit Fix 1.0.7.
 - [x] 2026-09-15: Completed Marketplace Context Discipline 1.0.6.
 - [x] 2026-09-13: Completed Marketplace 1.0.5 Source Refresh.
-- [x] 2026-09-13: Completed Proportional Marketplace Maintenance.
 
 ## Completed Work
 
