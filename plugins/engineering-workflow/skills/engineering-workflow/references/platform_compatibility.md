@@ -39,7 +39,7 @@ Update the marketplace and installed package with `claude plugin marketplace upd
 
 When the actual invoking host is neither established as Codex nor established as Claude Code, apply the Shared Workflow Contract with that host's native instruction hierarchy and available tools. Use a direct or sequential path when an optional optimization is unavailable. Do not load Codex model profiles or configuration, claim Programmatic Tool Calling, apply Claude-specific discovery semantics, or run either platform's marketplace commands merely because an external tool, model, or workspace mentions that platform.
 
-Do not assume that an external orchestrator transfers root ownership, task context, instruction loading, filesystem paths, or access to a child session. Pass the necessary task-local context through the available delegation mechanism and retain the established `PLANS.md` single writer. General shared behavior on another host is not a claim that this repository has tested or supplies a dedicated installer, adapter, configuration, or full integration for that host.
+Do not assume that an external orchestrator transfers root ownership, task context, instruction loading, filesystem paths, or access to a child session. Pass the necessary task-local context through the available delegation mechanism and retain the single writer for shared task state. General shared behavior on another host is not a claim that this repository has tested or supplies a dedicated installer, adapter, configuration, or full integration for that host.
 
 ## Package Boundary
 

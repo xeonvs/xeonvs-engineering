@@ -2,7 +2,7 @@
 
 plan_schema_version: 2
 
-Use a full active plan for every repository-changing task. Read-only work is exempt. Keep mutable sections current as part of useful work; do not add activity-only rewrites or a second trajectory. The canonical lifecycle contract is the installed `engineering-workflow` reference `references/planning_and_backlog.md`.
+Use concise entries for eligible bounded edits and the full schema below for formal work. Read-only work needs no entry. Keep mutable sections current as part of useful work and do not add activity-only rewrites or a second trajectory. The canonical lifecycle contract is the installed `engineering-workflow` reference `references/planning_and_backlog.md`.
 
 ## Active Plan: <short task title>
 
@@ -45,7 +45,7 @@ Allowed values: `plan_mode_approved`, `direct_execution`, `resumed`, `backlog_pr
 
 ### User Decisions And Answers
 
-- <decision, answer, date, and source, or `none yet`>
+- <current decision, exact requested values, constraints, date and source, or `none yet`. Replace superseded instructions.>
 
 ### Completed Baseline State
 
@@ -67,7 +67,7 @@ Each queue item must be ordered, independently checkable, and mapped to every re
 
 ### Latest Validation Results
 
-- Not run yet.
+- Not run yet. Distinguish what was implemented and verified from any user acceptance.
 
 Record actual runs with their date, scope, and outcome separately from any review that prior evidence remains applicable. `Last Updated` ordering is not proof of validation freshness.
 

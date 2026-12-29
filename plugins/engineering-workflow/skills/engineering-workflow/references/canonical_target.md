@@ -5,7 +5,7 @@ The workflow layer uses one clear owner per concern and does not absorb reposito
 ## Canonical Files
 
 - `AGENTS.md`: short trigger/path router to canonical owners and required guards
-- `PLANS.md`: schema-v2 active plans, traceability, reconciliation, checked closure, and truthful recently completed state
+- `PLANS.md`: designated task-state owner in scaffolded targets. Follow `planning_and_backlog.md` for concise tracking and for schema-v2 active plans, traceability, reconciliation, and checked closure when full planning applies.
 - `docs/engineering/project_principles.md`: durable cross-cutting engineering rules and ownership boundaries
 - `docs/codex/TASKS_BACKLOG.md`: future or inactive work with activation and exit criteria
 - `docs/codex/AGENT_EXECUTION_PITFALLS.md`: non-normative incident classes, causes, owner/route/guard links, evidence, and retirement

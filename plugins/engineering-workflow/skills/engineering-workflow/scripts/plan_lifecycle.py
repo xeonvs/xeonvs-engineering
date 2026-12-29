@@ -20,7 +20,7 @@ from common import (
     parse_manifest_path_scalar,
     validate_plan_schema,
 )
-from documentation_navigation import markdown_destination_spans
+from documentation_navigation import _without_code, markdown_destination_spans
 
 INDEX_START = INDEX_MARKER_START
 INDEX_END = INDEX_MARKER_END
@@ -611,19 +611,58 @@ def check_archive_indexes(
     return {"success": not errors, "required": required, "indexed": sorted(indexed), "errors": errors}
 
 
-def check_plan_lifecycle(root: Path) -> dict[str, Any]:
+def _active_plan_sections(text: str) -> tuple[str, list[str]]:
+    visible = _without_code(text, inline=False)
+    visible = re.sub(r"<!--[\s\S]*?(?:-->|\Z)", lambda match: re.sub(r"[^\n]", " ", match[0]), visible)
+    headings = list(re.finditer(r"(?m)^ {0,3}#{1,2}(?=[ \t]|$).*", visible))
+    preamble_end = next((heading.start() for heading in headings if heading[0].lstrip().startswith("##")), len(text))
+    sections = []
+    for index, heading in enumerate(headings):
+        if heading[0].startswith("## Active Plan:"):
+            end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
+            sections.append(visible[heading.start() : end])
+    return visible[:preamble_end], sections
+
+
+def _active_plan_error(sections: list[str]) -> str:
+    if len(sections) != 1:
+        return "expected exactly one Active Plan section in PLANS.md"
+    first_line, _, body = sections[0].partition("\n")
+    title = re.sub(r"[ \t]+#+[ \t]*$", "", first_line.removeprefix("## Active Plan:")).strip()
+    if not title or not first_line[len("## Active Plan:") :].startswith((" ", "\t")):
+        return "expected a title on the Active Plan heading"
+    metadata = re.split(r"(?m)^ {0,3}#{3,6}(?=[ \t]|$)", body, maxsplit=1)[0]
+    statuses = re.findall(r"(?m)^Status:(.*)$", metadata)
+    if len(statuses) != 1 or not re.fullmatch(r"[ \t]+active[ \t]*", statuses[0]):
+        return "expected exactly one Status: active field in the Active Plan header"
+    return ""
+
+
+def check_plan_lifecycle(root: Path, *, require_active: bool = False) -> dict[str, Any]:
     root = root.resolve()
     errors: list[dict[str, str]] = []
     plans = root / "PLANS.md"
-    has_active_plan = False
-    if plans.exists():
-        text = _read(plans)
-        has_active_plan = "## Active Plan:" in text
-        if has_active_plan:
-            for issue in validate_plan_schema(text, declared_external_sources=bool(re.search(r"https?://", text))):
-                errors.append({"code": "plan_schema", "path": "PLANS.md", "detail": issue})
-            for issue in closure_issues(text):
-                errors.append({"code": "plan_state", "path": "PLANS.md", "detail": issue})
+    text = _read(plans) if plans.is_file() else ""
+    has_active_plan = "## Active Plan:" in text
+    plan_content = text if has_active_plan else ""
+    if require_active:
+        preamble, sections = _active_plan_sections(text)
+        has_active_plan = bool(sections)
+        if issue := _active_plan_error(sections):
+            errors.append({"code": "active_plan_required", "path": "PLANS.md", "detail": issue})
+        plan_content = ""
+        if len(sections) == 1:
+            version = _plan_version(preamble)
+            plan_content = sections[0] if version is None else f"plan_schema_version: {version}\n\n{sections[0]}"
+    if plan_content:
+        for issue in validate_plan_schema(
+            plan_content,
+            declared_external_sources=bool(re.search(r"https?://", plan_content)),
+            require_fidelity_passed=require_active,
+        ):
+            errors.append({"code": "plan_schema", "path": "PLANS.md", "detail": issue})
+        for issue in closure_issues(plan_content):
+            errors.append({"code": "plan_state", "path": "PLANS.md", "detail": issue})
     layout: ArchiveLayout | None = None
     try:
         layout = resolve_archive_layout(root)
@@ -932,6 +971,7 @@ def main() -> int:
     subparsers = parser.add_subparsers(dest="command", required=True)
     check = subparsers.add_parser("check")
     check.add_argument("--repo-root", default=".")
+    check.add_argument("--require-active", action="store_true", help="Require a valid plan with Status: active")
     check.add_argument("--format", choices=("human", "json"), default="human")
     close = subparsers.add_parser("close")
     close.add_argument("--repo-root", default=".")
@@ -940,7 +980,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.command == "check":
-            result = check_plan_lifecycle(Path(args.repo_root))
+            result = check_plan_lifecycle(Path(args.repo_root), require_active=args.require_active)
         else:
             result = close_plan(Path(args.repo_root), args.disposition)
     except LifecycleError as exc:
