@@ -4,6 +4,12 @@ This repository is a public catalog only. It contains self-contained, immutable 
 
 Use `PLANS.md` as active execution state. Keep the catalog limited to metadata, documented provenance, and byte-verified copies of released plugin bundles. Do not add credentials, local paths, private repository references, generated indexes, automatic installation behavior, hooks, MCP servers, or unrelated code.
 
+## Planning
+
+Use a concise entry in `PLANS.md` for bounded changes. Read-only work needs no entry. Reassess on scope changes. Before dependent edits or a likely pause, confirm that the record preserves exact requirements, constraints, ordered obligations and the next action. Replace superseded decisions when requirements change and distinguish requested, implemented, verified and user-accepted state. On recovery reconcile with primary evidence before repeating any action.
+
+For an explicit full-plan mandate, an approved plan, scaffolding, workflow migration, approved documentation restructuring, publication or high risk, materialize a complete schema v2 plan as the first write on that route. Retain an existing formal plan for this task. Run the workflow's `plan_lifecycle.py check --require-active --repo-root .` and confirm semantic coverage before implementation. Close formal plans through the lifecycle after verification. Reconcile concise entries in place.
+
 ## Maintainer workflow
 
 - For delegation, context recovery, or large transient output, load the installed
