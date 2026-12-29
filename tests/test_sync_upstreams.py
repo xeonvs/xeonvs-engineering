@@ -23,7 +23,7 @@ class SyncConfigurationTest(unittest.TestCase):
             for path in sorted((ROOT / '.github/workflows').glob('*.yml'))
         }
         setup_python = 'actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0'
-        release_action = 'softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5'
+        release_action = 'softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5'
 
         for name in ('ci.yml', 'release.yml', 'sync-upstreams.yml'):
             self.assertIn(setup_python, workflows[name])

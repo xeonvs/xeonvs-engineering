@@ -4,6 +4,96 @@ plan_schema_version: 2
 
 Use this file for active, blocked, ready-for-closure, or recently completed execution work. The canonical lifecycle is the installed `engineering-workflow` planning reference.
 
+## Active Plan: Update catalog release action and preserve verified plugin provenance
+
+Status: active
+Owner: root
+Last Updated: 2026-12-29
+
+### Goal
+
+Update catalog release action and preserve verified plugin provenance.
+
+### Plan Origin
+
+direct_execution
+
+### Requested Scope
+
+Update audited dependencies and Actions and adopt [tgrep 1.3.4](https://github.com/microsoft/tgrep/releases/tag/v1.3.4) locally across the three engineering repositories.
+
+### Requirement Traceability
+
+| Requirement | Complete outcome | Source | Work queue | Acceptance or validation | Status |
+| --- | --- | --- | --- | --- | --- |
+| REQ-001 | Update catalog release action and preserve verified plugin provenance | user | WQ-01 | Catalog tests, validation and recorded upstream parity | done |
+| REQ-002 | Update maintainer guidance, publish and verify local adoption | user | WQ-02 | Review diff, installed versions and authorization | in_progress |
+
+### Explicit Non-Goals
+
+No Toolkit changes or unrelated target migrations.
+
+### Constraints
+
+Preserve existing research and history. Use native installations and released bytes for the catalog. No cache edits.
+
+### Inputs And Sources
+
+User follow-up and [release action](https://github.com/softprops/action-gh-release/releases/tag/v3.1.1).
+
+### User Decisions And Answers
+
+Leave Toolkit to its release session. User authorized selective planning, coordinated releases and local updates.
+
+### Completed Baseline State
+
+- [x] WQ-00 — Reviewed dependency inventory, observed local tgrep 1.3.4 after Homebrew upgrade.
+
+### Current Work Queue
+
+- [x] WQ-01 — REQ-001. Implement and validate the scoped updates. `done`
+- [ ] WQ-02 — REQ-002. Update instructions, review, publish and verify local adoption. `in_progress`
+
+### Locked Decisions
+
+Keep installation separate from publishing. Apply G+ with refined requirement and acceptance tracking to maintainer instructions.
+
+### Verification
+
+Catalog tests, validation and recorded upstream parity. Check affected versions and review all changes.
+
+### Latest Validation Results
+
+- 2026-12-29 — 16 tests, catalog validation, recorded upstream byte verification and tree scan passed.
+
+### Risks And Recovery
+
+Keep prior releases available. If validation fails, repair locally before delivery.
+
+### Resume Point
+
+- WQ-02 — Prepare authorized release with workflow 0.13.0, tgrep-search 1.3.0 and marketplace 1.0.17. Both clients are enabled on 1.2.0. Import only released bytes before native updates.
+
+### Plan Fidelity Check
+
+- [x] All outcomes, sources, decisions, checks and constraints mapped.
+
+### Reconciliation Check
+
+- [ ] Check final state against the request.
+
+### Closure Gate
+
+- [ ] Review and verify results.
+
+### Post-Close Delivery
+
+- Publication and installation required before closure.
+
+### Handoff Notes
+
+- Preserve unrelated work.
+
 ## Recently Completed
 
 - [x] 2026-12-17: Completed marketplace 1.0.16. [Sync PR #33](https://github.com/xeonvs/xeonvs-engineering/pull/33) imported workflow 0.12.1 unchanged and retained tgrep-search 1.2.0. All 16 tests, provenance, security, CI and release checksum passed. The archive matches the tag. Codex and Claude Code enabled the byte-identical workflow plugin.
