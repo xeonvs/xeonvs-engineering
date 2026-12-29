@@ -20,6 +20,12 @@ from update_installed_skill import SEMVER_RE, _semver_key  # noqa: E402
 
 DESCRIPTOR_PATH = Path(__file__).resolve().parents[1] / "assets" / "release_adoption.json"
 STATE_PATH = "docs/codex/ENGINEERING_WORKFLOW_STATE.yaml"
+SELECTIVE_PLANNING_ID = "selective-planning-v1"
+UPGRADE_PLAN_START = "<!-- engineering-workflow:upgrade-plan:start -->"
+UPGRADE_PLAN_END = "<!-- engineering-workflow:upgrade-plan:end -->"
+UPGRADE_PLAN_RE = re.compile(re.escape(UPGRADE_PLAN_START) + r".*?" + re.escape(UPGRADE_PLAN_END), re.DOTALL)
+PLAN_SECTION_RE = re.compile(r"(?m)^##[ \t]+(?:Active Plan:|Recently Completed[ \t]*\r?$)")
+PLAN_SCHEMA_RE = re.compile(r"(?m)^plan_schema_version:[ \t]*`?\d+`?[ \t]*\r?$")
 CHANGE_ID_RE = re.compile(r"^[a-z][a-z0-9-]{0,95}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 ROUTE_RE = re.compile(r"<!--\s*ew:route\s+(.*?)\s*-->")
@@ -165,6 +171,13 @@ def recorded_adoption_evidence(text: str, descriptor: dict[str, Any] | None = No
     return _recorded_evidence(text, {change["id"] for change in data["changes"]})
 
 
+def plan_guidance(text: str) -> str:
+    """Return repository guidance above active and recent work, excluding the migration plan."""
+    preamble = PLAN_SECTION_RE.split(UPGRADE_PLAN_RE.sub("", text, count=1), maxsplit=1)[0]
+    preamble = re.sub(r"\A#[ \t]+[^\n]*", "", preamble)
+    return PLAN_SCHEMA_RE.sub("", preamble, count=1).strip()
+
+
 def _owner_snapshots(root: Path, changes: list[dict[str, Any]], inventory: list[Path]) -> dict[str, dict]:
     if not changes:
         return {}
@@ -180,6 +193,17 @@ def _owner_snapshots(root: Path, changes: list[dict[str, Any]], inventory: list[
         owners = set(instruction_owners)
         if change["id"] == "target-routing-v1":
             route_terms = ("model", "delegat", "long-running", "validation", "verification", "publication", "publish")
+        elif change["id"] == SELECTIVE_PLANNING_ID:
+            route_terms = (
+                "plan",
+                "repository-change",
+                "scope change",
+                "changed requirement",
+                "handoff",
+                "context recovery",
+                "migration",
+            )
+            owners.add("PLANS.md")
         else:
             route_terms = ("document", "writing", "release adoption", "workflow-updates")
             owners.update(path.relative_to(root).as_posix() for path in inventory if path.name in WRITING_OWNER_NAMES)
@@ -211,6 +235,8 @@ def _owner_snapshots(root: Path, changes: list[dict[str, Any]], inventory: list[
             if content is not None and Path(owner).name == "README.md":
                 # A routed README can own writing rules outside its generated navigation.
                 content = INDEX_BODY_RE.sub(b"", content)
+            if content is not None and owner == "PLANS.md":
+                content = plan_guidance(content.decode("utf-8")).encode("utf-8") or None
             snapshot[owner] = hashlib.sha256(content).hexdigest() if content is not None else None
         snapshots[change["id"]] = snapshot
     return snapshots

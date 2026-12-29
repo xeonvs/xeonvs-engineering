@@ -40,10 +40,10 @@ If a skill instruction causes a pause, leaves requested work unfinished, or chan
 ## Do Not Ask
 
 - whether the repo should have a short `AGENTS.md`
-- whether active work should have one tracked registry
+- whether to create a parallel registry when task tracking has an existing owner
 - whether recurring pitfalls should live outside `AGENTS.md`
 - whether archived docs should remain separate from active workflow docs
-- whether direct execution can materialize the same full plan as Plan Mode
+- whether direct execution can materialize the same full plan as Plan Mode when the full route applies
 - whether unknown files under a workflow-looking directory may be treated as managed
 
 Those are core defaults of this skill.

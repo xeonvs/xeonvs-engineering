@@ -10,7 +10,7 @@ Use this file as a short route map, not as a project manual. Read the matched ow
 
 ## Workflow Sources Of Truth
 
-- `PLANS.md` — full active plans and durable recent outcomes; follow plan schema version 2 from the installed `engineering-workflow` planning reference.
+- `PLANS.md` — current task entries, formal plans and recent outcomes. Follow the planning route when work changes.
 - `docs/codex/TASKS_BACKLOG.md` — inactive future work.
 - `docs/engineering/project_principles.md` — stable cross-cutting rules and ownership boundaries.
 - `docs/codex/AGENT_EXECUTION_PITFALLS.md` — non-normative incident classes and evidence links.
@@ -35,8 +35,8 @@ At a new session or material context recovery, follow the installed documentatio
 <!-- ew:route id="task-handoff" triggers="delegation|context recovery|execution handoff|large transient evidence" owners="skill://engineering-workflow/references/agent_orchestration.md|skill://engineering-workflow/references/planning_and_backlog.md" guards="manual_review:verify self-contained scope accessible evidence durable state and root acceptance" -->
 - `task-handoff` — For delegation, recovery, handoff, or large outputs, follow the installed orchestration and planning references. Check the handoff scope, evidence access, durable state and root acceptance.
 
-<!-- ew:route id="planning" triggers="PLANS.md|docs/codex/TASKS_BACKLOG.md|docs/archive/**|workflow-state plan archive|plan closure" owners="skill://engineering-workflow/references/planning_and_backlog.md" guards="lint:plan-lifecycle" -->
-- `planning` — For plans, backlog, archives and closure, follow the installed planning reference and use its plan lifecycle check.
+<!-- ew:route id="planning" triggers="task scope change|changed requirement|PLANS.md|docs/codex/TASKS_BACKLOG.md|docs/archive/**|workflow-state plan archive|plan closure" owners="skill://engineering-workflow/references/planning_and_backlog.md" guards="manual_review:verify applicable planning route and current task state" -->
+- `planning` — Follow the installed planning reference. Use concise entries for eligible bounded edits and schema v2 with `check --require-active` before implementation on the formal route. Reassess when scope changes.
 
 <!-- ew:route id="workflow-instructions" triggers="AGENTS.md|docs/engineering/**|docs/codex/AGENT_EXECUTION_PITFALLS.md" owners="skill://engineering-workflow/references/instruction_lifecycle.md|docs/engineering/project_principles.md" guards="lint:instruction-contract" -->
 - `workflow-instructions` — For changes to instruction owners, routes or incidents, follow the instruction lifecycle and project principles. Validate the instruction graph with the check in the lifecycle reference.

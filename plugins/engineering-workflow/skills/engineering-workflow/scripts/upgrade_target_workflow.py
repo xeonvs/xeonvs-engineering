@@ -43,7 +43,16 @@ from plan_lifecycle import (
     planned_index_writes,
     resolve_archive_layout,
 )
-from release_adoption import WRITING_OWNER_NAMES, assess_target_adoption, load_descriptor, recorded_adoption_evidence
+from release_adoption import (
+    SELECTIVE_PLANNING_ID,
+    UPGRADE_PLAN_END,
+    UPGRADE_PLAN_START,
+    WRITING_OWNER_NAMES,
+    assess_target_adoption,
+    load_descriptor,
+    plan_guidance,
+    recorded_adoption_evidence,
+)
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_ROOT = SKILL_ROOT / "assets" / "templates"
@@ -51,8 +60,16 @@ AGENT_TEMPLATE_ROOT = SKILL_ROOT / "assets" / "agents"
 CLAUDE_AGENT_TEMPLATE_ROOT = SKILL_ROOT / "assets" / "claude_agents"
 CLAUDE_AGENT_NAMES = ("workflow-utility", "workflow-explorer", "workflow-reviewer")
 CANONICAL_SOURCE_REPO = "https://github.com/xeonvs/codex-engineering-workflow"
-PLAN_MARKER_START = "<!-- engineering-workflow:upgrade-plan:start -->"
-PLAN_MARKER_END = "<!-- engineering-workflow:upgrade-plan:end -->"
+PLANNING_CONTRACT_VERSION = 3
+PLAN_MARKER_START = UPGRADE_PLAN_START
+PLAN_MARKER_END = UPGRADE_PLAN_END
+STOCK_PLAN_HEADER = "# Execution Plans\n\nplan_schema_version: 2\n"
+PRIOR_PLAN_GUIDANCE = (
+    "Use a full active plan for every repository-changing task. Read-only work is exempt. "
+    "Keep mutable sections current as part of useful work; do not add activity-only rewrites or a second trajectory. "
+    "The canonical lifecycle contract is the installed `engineering-workflow` reference "
+    "`references/planning_and_backlog.md`."
+)
 TARGET_VERSION_RE = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
     r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
@@ -60,6 +77,15 @@ TARGET_VERSION_RE = re.compile(
 )
 LEGACY_PRISTINE_HASHES = {
     "AGENTS.md": {
+        # 0.12.0 and 0.12.1 generated routers, in every supported repo-map variant.
+        "eda9210bec4ab9827f560ceae68b16e07a60f60ca52f8805266e99d5d88011cd",
+        "5309d5e1df6d9eba0e09bb1b909bf25afb7239d87490e7bfe32e723de8c941dd",
+        "64638df4069576614f81a089aa28c4e5be3298155f64bd7782ab3e926780c5d6",
+        "e8f668ea569052d04d0f0e95da17bbbae7deee09ba70af1faed99f3aae147627",
+        "b16ac2e89846bb30feb1221a1ab268f60e1a9312edd0042f22e81690ecb8640b",
+        "337167e0767ff21ff425b3d3dd319c4c582b1c926a0b64be8cfcc0ce55f70a88",
+        "998d6b735b43fce689950d5944a1ba76265e3108aa7f9f78600c9bfb374c0f6d",
+        "1522a0ecbcb7c4de490a6579c7556d62f8353b12f7dda2a63a298cc83b07e736",
         # 0.10.0, 0.11.0 and 0.11.1 routers lack the model, validation and publication routes.
         "c8cff4390c9364c4dde1f98aa921292d4dcd6123d5d347fe99c0c75279ef2073",
         "1aa25498482d87b745608c4a5f62986bef5ef89a0fdffe79a007173ae4dd4ffc",
@@ -104,6 +130,8 @@ LEGACY_PRISTINE_HASHES = {
         "7cf91dead93547e332ac46b72f90633f09f5c1b9aec44b5c4284d7bfa53249fc",
     },
     CANONICAL_FILES["principles"]: {
+        # 0.12.0 and 0.12.1 generated planning guidance.
+        "967dcb84bf2e8ba604f8e8b73e8fd24abe8ed4178311e1bb5140888e723fdff9",
         # Prior pristine local owner requires the new context-discipline meaning.
         "772fc56ebe9993be8a2d20849fc5cc314510e92729300d1f6f4be5182003970e",
         "c4ebd34d0e9606a1b3daf5bdece510cd9b3052d40469123ff086938b49904973",
@@ -621,6 +649,17 @@ def _workflow_templates(exists: Callable[[str], bool]) -> dict[str, str]:
     }
 
 
+def _refresh_plan_guidance(text: str, current_guidance: str) -> str:
+    previous_guidance = plan_guidance(text)
+    if previous_guidance == PRIOR_PLAN_GUIDANCE:
+        return text.replace(PRIOR_PLAN_GUIDANCE, current_guidance, 1)
+    if not text.strip():
+        return STOCK_PLAN_HEADER + "\n" + current_guidance + "\n"
+    if not previous_guidance and text.startswith(STOCK_PLAN_HEADER):
+        return STOCK_PLAN_HEADER + "\n" + current_guidance + "\n" + text.removeprefix(STOCK_PLAN_HEADER)
+    return text
+
+
 def _source_commit() -> str:
     repo_root = SKILL_ROOT.parents[1]
     completed = subprocess.run(
@@ -718,13 +757,23 @@ def _release_adoption(root: Path, target_version: str, reviewed: list[str] | Non
     }
     additional_owners = {
         path
-        for snapshot in adoption["owner_snapshot"].values()
+        for identifier, snapshot in adoption["owner_snapshot"].items()
+        if identifier != SELECTIVE_PLANNING_ID
         for path, digest in snapshot.items()
         if digest is not None and path not in templates
     }
+    pending_ids = set(adoption["pending_change_ids"])
     automatic = (
-        set(adoption["pending_change_ids"]) if generated and not writing_owners and not additional_owners else set()
+        pending_ids - {SELECTIVE_PLANNING_ID} if generated and not writing_owners and not additional_owners else set()
     )
+    if generated and SELECTIVE_PLANNING_ID in pending_ids:
+        local_owners = adoption["owner_snapshot"][SELECTIVE_PLANNING_ID]
+        generated_guidance = plan_guidance(_template("PLANS.md.tmpl"))
+        existing_guidance = plan_guidance(_read(root / "PLANS.md", exact=True))
+        if existing_guidance in {"", PRIOR_PLAN_GUIDANCE, generated_guidance} and all(
+            digest is None or path in templates or path == "PLANS.md" for path, digest in local_owners.items()
+        ):
+            automatic.add(SELECTIVE_PLANNING_ID)
     resolved = recorded | reviewed_ids | automatic | {change["id"] for change in adoption["runtime_changes"]}
     pending = sorted(set(adoption["pending_change_ids"]) - automatic)
     status = "review_required" if pending else "resolved"
@@ -1289,6 +1338,7 @@ def _optional_claude_agent_config_is_current(root: Path, include_claude_agent_co
 
 def _already_current(report: dict[str, Any], include_agent_config: bool, root: Path) -> bool:
     topology = report["detected_topology"]
+    state_text = _read(root / STATE_MANIFEST_PATH)
     required_artifacts = ("root_agents", "plans", "backlog", "pitfalls", "principles", "state_manifest")
     pristine_update_pending = any(
         change.get("reason")
@@ -1309,9 +1359,11 @@ def _already_current(report: dict[str, Any], include_agent_config: bool, root: P
         and report["documentation_navigation"]["success"]
         and report["release_adoption"]["adoption_status"] == "resolved"
         and report["release_adoption"]["recorded_adoption_status"] == "resolved"
+        and re.search(rf"(?m)^planning_contract_version:[ \t]*{PLANNING_CONTRACT_VERSION}[ \t]*$", state_text)
+        is not None
         and not (
             set(report["release_adoption"]["resolved_change_ids"])
-            - set(_optional_documentation_state(_read(root / STATE_MANIFEST_PATH)).get("adopted_change_ids", []))
+            - set(_optional_documentation_state(state_text).get("adopted_change_ids", []))
         )
         and not pristine_update_pending
         and _optional_agent_config_is_current(root, include_agent_config, topology)
@@ -1524,7 +1576,7 @@ def _close_migration_plan(existing: str, target_version: str) -> str:
         flags=re.DOTALL,
     )
     without = re.sub(
-        r"(?mi)^plan_schema_version:\s*`?\d+`?\s*$",
+        r"(?mi)^plan_schema_version:[ \t]*`?\d+`?[ \t]*\r?$",
         "plan_schema_version: 2",
         without,
         count=1,
@@ -1668,7 +1720,7 @@ def _manifest_text(
             f"runtime_agent_config_managed: {'true' if include_agent_config else 'false'}",
             f"runtime_claude_agent_config_managed: {'true' if include_claude_agent_config else 'false'}",
             "instruction_contract_version: 3",
-            "planning_contract_version: 2",
+            f"planning_contract_version: {PLANNING_CONTRACT_VERSION}",
             "orchestration_contract_version: 3",
         ]
     )
@@ -1733,6 +1785,8 @@ def apply_migration(
         config_diff = ""
         final_privacy_findings: list[dict[str, int | str]] = []
         template_transitions: dict[str, str] = {}
+        previous_guidance = ""
+        migrated_guidance = ""
 
         try:
             protected_snapshots = {}
@@ -1774,6 +1828,25 @@ def apply_migration(
                 "validation_result": {"success": False, "privacy": False},
             }
 
+        initial_plan = _migration_plan(
+            target_version,
+            include_agent_config,
+            include_claude_agent_config=include_claude_agent_config,
+        )
+        initial_plan_issues = validate_plan_schema(
+            initial_plan, declared_external_sources=True, require_fidelity_passed=True
+        )
+        if initial_plan_issues:
+            return {
+                **report,
+                "success": False,
+                "mode": "apply",
+                "update_status": "invalid_generated_plan",
+                "errors": [{"code": "invalid_generated_plan", "message": "; ".join(initial_plan_issues)}],
+                "mutation_log": [],
+                "validation_result": {"success": False, "plan_schema": False, "privacy": True},
+            }
+
         def read(relative: str) -> str:
             return secure.read_text(relative, missing_ok=True)
 
@@ -1789,12 +1862,15 @@ def apply_migration(
             (created if before is None else changed).append(relative)
 
         try:
-            initial_plan = _migration_plan(
-                target_version,
-                include_agent_config,
-                include_claude_agent_config=include_claude_agent_config,
-            )
-            write("PLANS.md", _put_plan_first(read("PLANS.md"), initial_plan))
+            plans = read("PLANS.md")
+            if SELECTIVE_PLANNING_ID in report["release_adoption"]["resolved_change_ids"]:
+                previous_guidance = plan_guidance(plans)
+                plan_with_guidance = _refresh_plan_guidance(plans, plan_guidance(_template("PLANS.md.tmpl")))
+                if plan_with_guidance != plans:
+                    plans = plan_with_guidance
+                    migrated_guidance = plan_guidance(plans)
+                    template_transitions["PLANS.md"] = _content_hash(migrated_guidance)
+            write("PLANS.md", _put_plan_first(plans, initial_plan))
 
             templates = _workflow_templates(secure.exists)
             for relative, generated_text in templates.items():
@@ -1979,7 +2055,10 @@ def apply_migration(
                     include_claude_agent_config=include_claude_agent_config,
                     result=f"Apply failed and non-plan files were restored: {type(exc).__name__}.",
                 )
-                secure.write_text("PLANS.md", _put_plan_first(read("PLANS.md"), failure))
+                plans = read("PLANS.md")
+                if migrated_guidance and plan_guidance(plans) == migrated_guidance:
+                    plans = plans.replace(migrated_guidance, previous_guidance, 1)
+                secure.write_text("PLANS.md", _put_plan_first(plans, failure))
             except Exception as plan_error:
                 rollback_errors.append(type(plan_error).__name__)
             rollback_failed = bool(rollback_errors)
@@ -2113,7 +2192,7 @@ def main() -> int:
     mode.add_argument("--plan", action="store_true")
     mode.add_argument("--apply", action="store_true")
     mode.add_argument("--prompt", action="store_true")
-    parser.add_argument("--target-version", default="0.12.1")
+    parser.add_argument("--target-version", default="0.13.0")
     parser.add_argument("--reviewed-change", action="append", default=[])
     parser.add_argument("--include-agent-config", action="store_true")
     parser.add_argument(

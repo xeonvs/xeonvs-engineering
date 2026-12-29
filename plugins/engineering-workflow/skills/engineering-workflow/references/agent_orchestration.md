@@ -37,7 +37,7 @@ When delegation is permitted by the host and the criteria above are met, delegat
 
 Carry the user's intended task through its verified completion within the established scope. Before asking for a decision or permission, follow `question_matrix.md` rather than treating a reference to approval as a fresh approval requirement.
 
-Treat a new message during work as steering the active task unless the user clearly cancels it or requests an incompatible replacement. Incorporate corrections and additions, answer side questions briefly, then continue the outstanding work. Preserve completed results, the original objective, and accepted constraints across interruptions or compaction. With current task context retained, update only the affected durable state; after material context loss or uncertain execution, recover from the current full plan, current repository state, and relevant durable artifacts rather than reconstructing the execution transcript. Follow `planning_and_backlog.md` for that continuity/recovery distinction.
+Treat a new message during work as steering the active task unless the user clearly cancels it or requests an incompatible replacement. Incorporate corrections and additions, answer side questions briefly, then continue the outstanding work. Preserve completed results, the original objective, and accepted constraints across interruptions or compaction. Follow `planning_and_backlog.md` to update affected task state after steering, or to recover the applicable task record and verify current results after material context loss or uncertain execution.
 
 Make progress updates and handoff concise and outcome-led. Explain the result, material decisions, validation evidence, and remaining work in plain language; use lists or tables when they improve comparison or sequencing. Preserve the user's requested detail and complete evidence, linking durable artifacts rather than repeating logs or successful checks.
 
@@ -150,7 +150,7 @@ Use this route for unusually difficult semantic work with a concrete risk or qua
 
 Only the root agent writes:
 
-- `PLANS.md`
+- the designated task-state owner, including `PLANS.md` when applicable
 - requirement traceability and work-queue status
 - backlog promotion or closure state
 - the workflow state manifest

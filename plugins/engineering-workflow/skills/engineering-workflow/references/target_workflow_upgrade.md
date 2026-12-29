@@ -57,7 +57,7 @@ The user may explicitly request report-only behavior; then invoke `--plan`. Code
 
 ## Planning Gate
 
-Target migration changes repository state and therefore always requires the full planning contract in the target repository.
+Target migration always requires the full planning contract in the target repository. Apply this gate even when the target uses selective planning for ordinary changes.
 
 - If `PLANS.md` is missing, create it as the first target write.
 - If it exists, update it before other migration edits.
@@ -65,6 +65,8 @@ Target migration changes repository state and therefore always requires the full
 - If another active task conflicts, stop with one targeted ownership/source-of-truth question.
 
 Use the applicable `Plan Origin` from `planning_and_backlog.md`. Preserve requirement traceability, validation, recovery, and exact resume state.
+
+The upgrader validates the generated active plan schema and its completed fidelity check before the first write. It validates lifecycle, managed state and indexes inside the guarded transaction after the necessary artifacts are available.
 
 ## Discovery
 
@@ -103,6 +105,8 @@ Automatic replacement is limited to missing files and known pristine template fi
 For instruction contract version 3, the report exposes current/required contract versions and missing required invariant/route IDs. Replace known pristine legacy templates by fingerprint. For customized older owners, return `agent_action: review_instruction_migration` without target writes or a new version stamp. Follow `instruction_lifecycle.md`: the model reads the existing owner, preserves an equivalent rule under the required stable marker or adds only the missing rule/route, then reruns report and validation. Ask the user only when the existing repository contains incompatible owners or another genuine unresolved ownership decision.
 
 Validate generated targets against the standard route set in `instruction_lifecycle.md`. The `target-routing-v1` adoption review covers the model selection, long-running execution, validation, and publication routes. For customized targets, keep equivalent local rules and routes that reach the relevant owners and guards. Preserve intentional model pins.
+
+The `selective-planning-v1` adoption review covers the planning and handoff routes and their affected local owners. Update known pristine routers and principles. Refresh the known generated introduction in `PLANS.md` in place while preserving operational plan sections and historical entries. Review customized guidance before supplying the adoption ID. Preserve an explicit local full-plan mandate and adapt generated guidance to its scope when equivalent local routing requires a correction. Adoption evidence for `PLANS.md` covers the guidance preceding the active and recent sections.
 
 For a compatible release that refines semantics without changing the instruction contract version, do not accumulate versioned template copies or fingerprints unless target-local bytes must change for correctness. When the installed canonical owners carry the new behavior and the previous local owner remains compatible, migrate the runtime/version state and leave that owner intact. Preserve customized owners byte-for-byte unless model-guided review finds that the target-requested adoption lacks required local meaning; then make the narrow owner-preserving correction before guarded apply. Structural validation and a new version stamp are not evidence of semantic adoption on their own, and this boundary does not justify a phrase-based semantic validator or mass rewrite.
 
@@ -233,7 +237,7 @@ Required fields:
 - `runtime_agent_config_managed`
 - `runtime_claude_agent_config_managed`
 - `instruction_contract_version`
-- `planning_contract_version`
+- `planning_contract_version` (3 for selective planning, while formal active plans still use `plan_schema_version: 2`)
 - `orchestration_contract_version`
 
 In a valid legacy manifest without `runtime_claude_agent_config_managed`, treat Claude configuration as not opted in; a prior Codex opt-in does not imply it. Use repository-relative paths. Never record a workstation path, username, home directory, credential, or private hostname. The manifest governs only listed paths or explicit managed sections; it does not claim an entire documentation directory.

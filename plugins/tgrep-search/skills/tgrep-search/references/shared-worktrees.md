@@ -6,10 +6,10 @@ processes. Ordinary single-root `index`/`serve` remains the default. Sharing
 does not guarantee lower latency: first attachment verifies checkout contents,
 and CRLF or checkout filters can require large private overlays.
 
-This guidance targets tgrep 1.3.2. Read the official
-[managed startup example](https://github.com/microsoft/tgrep/blob/v1.3.2/README.md#managed-shared-lifecycle-opt-in),
-[policy](https://github.com/microsoft/tgrep/blob/v1.3.2/SHARED_WORKTREE_INDEXES.md#managed-policy),
-and [client contract](https://github.com/microsoft/tgrep/blob/v1.3.2/SHARED_WORKTREE_INDEXES.md#managed-client-contract)
+This guidance targets tgrep 1.3.4. Read the official
+[managed startup example](https://github.com/microsoft/tgrep/blob/v1.3.4/README.md#managed-shared-lifecycle-opt-in),
+[policy](https://github.com/microsoft/tgrep/blob/v1.3.4/SHARED_WORKTREE_INDEXES.md#managed-policy),
+and [client contract](https://github.com/microsoft/tgrep/blob/v1.3.4/SHARED_WORKTREE_INDEXES.md#managed-client-contract)
 before configuring an integration. They own request shapes, supported methods,
 budgets and recovery; this skill does not supply another client or policy schema.
 
@@ -46,6 +46,11 @@ attachment, and serve the last published snapshot while verification catches
 up. Wait for a verified ready view when validating attachment; bound the wait
 and inspect failure receipts rather than polling indefinitely.
 
+If a view repeatedly exhausts private work memory, automatic retries can stop.
+Inspect the reported budget and view state before retrying. Use a scoped
+filesystem scan for an immediate answer. Leave index retention and reclamation
+during attachment and long builds to the daemon.
+
 Even `ready:true` is not an atomic current-filesystem guarantee. Verification
 can fail or be cancelled while a view remains ready; inspect verification
 outcome, not only the readiness bit. Use `tgrep --no-index` or `rg` when current
@@ -78,7 +83,7 @@ Inspect `namespace.status` and `maintenance.status` for accounting and
 recovery or collection progress. An idle daemon backs off maintenance between
 unchanged traversals. While collection is progressing it schedules follow-up
 passes, and storage pressure can waive grace for eligible objects under policy.
-Version 1.3.2 can verify large members in larger pages and retire managed spill
+Version 1.3.4 can verify large members in larger pages and retire managed spill
 stages when the sorter exits. Reclamation still depends on eligible members,
 remaining references, and pass bounds. Check receipts, cursors and final
 accounting before reporting storage reclaimed. A successful bounded pass can
@@ -90,7 +95,7 @@ available, use `tgrep shared maintenance NAMESPACE namespace.status` or
 `collections.preview` to inspect it. Use a single maintenance `session` for
 paginated inspection that continues a cursor. An authorized offline mutation
 requires `--apply` and the bounded request and token rules in
-[offline maintenance and durability](https://github.com/microsoft/tgrep/blob/v1.3.2/SHARED_WORKTREE_INDEXES.md#managed-maintenance-and-durability).
+[offline maintenance and durability](https://github.com/microsoft/tgrep/blob/v1.3.4/SHARED_WORKTREE_INDEXES.md#managed-maintenance-and-durability).
 For paginated changes, preserve the returned cursor and use a fresh operation
 token for the next pass. After a lost response, recover the original receipt
 before issuing a new operation.

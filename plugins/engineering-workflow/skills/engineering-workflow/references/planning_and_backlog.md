@@ -1,11 +1,12 @@
 # Planning And Backlog
 
-Use this canonical reference whenever work creates or updates `PLANS.md`, `docs/codex/TASKS_BACKLOG.md`, or a plan/backlog archive.
+Use this canonical reference for planning, task-state recovery, `PLANS.md`, `docs/codex/TASKS_BACKLOG.md`, and plan/backlog archives.
 
 Stable contract markers:
 
 - `plan_schema_version: 2`
-- `repo_change_plan: full_required`
+- `planning_contract_version: 3`
+- `repo_change_plan: proportional`
 - `plan_mode_exit_materialization: required`
 - `direct_execution_materialization: required`
 - `compressed_active_plan: forbidden`
@@ -31,23 +32,28 @@ Stable contract markers:
 
 ## Planning Boundary
 
-Any task that changes repository state requires a full active `PLANS.md` before the first implementation, configuration, test, template, generated-artifact, local-configuration, repository-metadata, or workflow-documentation change. A fully read-only task is the only exception.
+Keep read-only work read-only. Before making changes, resolve local planning, task ownership, and closure rules in the repository instructions and their linked owners. A required full plan takes precedence over a lightweight entry. Reassess when scope or risk changes.
 
-Plan Mode is one possible plan source, not a prerequisite. After an approved Plan Mode plan, materialize it as the first repository write. Under direct execution, derive and materialize the same full schema as the first write. Preserve every outcome, constraint, source, decision, rejected alternative, validation requirement, risk, recovery path, and exact resume point; a chat todo does not replace durable state.
+- **Direct work.** For a bounded reversible change with no prescribed owner or continuity need, inspect affected state, implement, review, and verify. No durable plan or lifecycle check is required.
+- **Concise tracking.** If the repository designates a task-state owner, use it for all changes, including small edits. Naming `PLANS.md` or another owner does not alone require schema v2, lifecycle checks, or an archive. Follow the local format and closure policy. When ordered obligations or a likely pause make continuity material, record them before the dependent edit. Preserve exact inputs and acceptance criteria, material constraints, uncompleted obligations, and the next safe action. Confirm that the saved text is sufficient to continue. Only if continuity requires a record and there is no designated owner, keep a short protected task-owned note and reconcile it at delivery.
+- **Full planning.** Use a complete active `PLANS.md` plan when explicitly required by the repository or user, when executing a user-approved plan, and for scaffolding, workflow migration, approved documentation restructuring, publication, and high-risk work. Keep an existing active formal plan for this task through recovery and closure. An active plan for different work cannot satisfy this task's requirement.
+
+Plan Mode is one possible plan source, not a prerequisite. On the full route, materialize the approved plan, or derive the same full schema under direct execution, as the first repository write on that route. This applies before editing implementation, configuration, tests, templates, generated artifacts, repository metadata, or documentation. Preserve every outcome, constraint, source, decision, rejected alternative, validation requirement, risk, recovery path, and exact resume point.
 
 ## Materialization Gates
 
 Record exactly one `Plan Origin`: `plan_mode_approved`, `direct_execution`, `resumed`, `backlog_promotion`, or `external_handoff`.
 
-Before implementation:
+On the full route before implementation, use `assets/templates/PLANS.md.tmpl`:
 
 1. Assign stable `REQ-###` identifiers to requested outcomes.
 2. Map each requirement to one or more ordered `WQ-##` items.
 3. Map acceptance criteria to verification.
 4. Complete the Plan Fidelity Check.
 5. Set `Resume Point` to the first safe unfinished item.
+6. From the installed skill directory, run `python3 scripts/plan_lifecycle.py check --require-active --repo-root <target>`. Confirm that the recognized active plan covers the current task's requirements and queue. The check validates structure and managed state. Confirm semantic coverage separately and correct either kind of mismatch before implementation.
 
-Do not add a small-task, compact-plan, or checked-queue bypass. Compacting is a completed-work disposition, never an active-planning exception.
+Compacting is a completed-work disposition. Keep the full schema and checks where the full route applies.
 
 ## Requirement And Queue State
 
@@ -63,9 +69,11 @@ Maintain mutable operational sections as part of useful work, not through a sepa
 
 A new verified fact supersedes an older statement only for the same subject and applicable scope, content, and environment. Recency does not increase authority or resolve a contradiction by itself. Preserve requirements, constraints, user and locked decisions with necessary rationale, useful negative findings, current queue and blockers, applicable validation evidence and provenance, recovery, and the exact resume point.
 
+When a requirement changes, replace the superseded operational decision in the existing task owner before the dependent edit. Keep the exact new text, values, or interfaces needed to resume, associated constraints and acceptance criteria, and whether the edit is still pending. Distinguish the requested outcome, observed implementation, applicable verification, and any recorded user acceptance. Record acceptance only when it is evidenced. This distinction adds no approval gate unless the task or a governing rule requires one.
+
 After exploration, retain the conclusion and the evidence or rationale needed to use, review, or recover it; do not preserve every discarded hypothesis or the whole tool trajectory unless that history is itself required evidence. Keep historical evidence historical rather than rewriting it as current state, and do not create another mandatory archive for history that has no continuing decision, recovery, or audit value. Update a changed fact in its existing owner instead of copying it into a second operational history. Reuse requirement and queue identifiers and links instead of restating the same result in several long sections.
 
-Native memory, session summaries, and task lists do not replace the current full active plan or verified evidence. They also do not require a mirror or comparison entry after every step. This is not permission to disable native memory, ignore applicable host instructions, or remove user-owned history; preserve those facilities without turning them into another required workflow-state loop.
+Native memory, session summaries, and task lists can supplement the applicable task-state record and verified evidence. Preserve applicable host facilities and user-owned history without adding a mirror or comparison entry after every step.
 
 ## Evidence And Durable Knowledge
 
@@ -75,13 +83,13 @@ Treat raw command output, search matches, temporary stack traces, intermediate d
 
 Bound output before it enters root context: prefer status summaries, diff statistics, selected hunks, or focused log queries while the complete source remains available in the repository or a protected artifact. If transport truncates, identify and read only the missing task-relevant portion instead of replaying the whole output.
 
-Treat user constraints, accepted decisions, architectural invariants, important verified facts, current implementation state, unresolved blockers, and ordered remaining work as durable knowledge. Record a material change before dependent work in its existing owner: task state and links in `PLANS.md`, architectural rationale in the repository's architecture owner, and specialized operational or validation facts in their appropriate durable artifact. Do not copy the same rule or fact into several owners.
+Treat user constraints, accepted decisions, architectural invariants, important verified facts, current implementation state, unresolved blockers, and ordered remaining work as durable knowledge. Record a material change before dependent work in its existing owner: task state and links in the designated task owner, architectural rationale in the repository's architecture owner, and specialized operational or validation facts in their appropriate durable artifact. Do not copy the same rule or fact into several owners.
 
 Do not create a repository artifact merely to retain every transient observation. Use a protected task-owned artifact when output volume, privacy, recovery, or an explicit evidence requirement justifies it, and link or summarize only the portion needed by the plan and current model decision.
 
 ## Full Active Plan Schema
 
-Every active repository-changing plan contains:
+Every full active plan contains:
 
 - `Goal`;
 - `Plan Origin`;
@@ -108,11 +116,11 @@ The plan must allow another agent to resume without reconstructing scope or deci
 
 ## Continuity And Recovery Reconciliation
 
-The fidelity check confirms complete requirements, sources, decisions, queue coverage, validation coverage, compatible non-goals, and an exact resume point. Implementation stops while any fidelity condition is unchecked.
+For a full plan, the fidelity check confirms complete requirements, sources, decisions, queue coverage, validation coverage, compatible non-goals, and an exact resume point. Implementation stops while any fidelity condition is unchecked.
 
 During continuous work by the same root with the current task context available, an ordinary milestone or subagent return requires reconciling the result and only the affected requirements, queue, validation, risks, and resume state. The event alone does not require rereading the entire plan, backlog, indexes, instruction owners, and evidence, or repeating the repository audit. A subagent return does not transfer task or plan ownership to a new root.
 
-After actual context compaction that lost material task context, an interruption with uncertain outcome, a new session, or handoff to another root, read the current full active plan, inspect current repository state, and use the relevant durable artifacts before changing code. Recover the current state and first safe action; do not reconstruct the complete chat or execution trajectory or repeat closed research by default. Consult focused transient logs only when those sources leave a concrete uncertainty. Long-lived chat or global memory alone does not prove that the current task context is intact.
+After actual context compaction that lost material task context, an interruption with uncertain outcome, a new session, or handoff to another root, inspect current repository state and relevant durable artifacts before changing code. Read the current full active plan for the task when it exists and preserve its schema and pending obligations. Otherwise, use the designated concise entry or the existing protected continuity note. Reconcile the latest request with observed results. Recover the current state and first safe action; do not reconstruct the complete chat or execution trajectory or repeat closed research by default. Consult focused transient logs only when those sources leave a concrete uncertainty. Long-lived chat or global memory alone does not prove that the current task context is intact.
 
 Changed requirements, material repository or external drift, concurrent edits, unavailable context, or an operation with uncertain terminal state expands reconciliation only as needed to resolve that uncertainty. An unchanged `HEAD` does not prove dirty content or an external system is unchanged. Verify terminal evidence before retrying and never repeat a side-effecting action blindly.
 
@@ -122,7 +130,7 @@ Completed sections must not retain stale next-work, resume, current-milestone, a
 
 ## Closure State Machine
 
-From the installed skill directory, run `python3 scripts/plan_lifecycle.py check --repo-root <target>` before closure. Use `python3 scripts/plan_lifecycle.py close --repo-root <target> --disposition compact` for compact closure, or select `archive` when the plan should be retained. The lifecycle command updates the active plan and the associated state.
+For a full plan, satisfy any local delivery prerequisites before lifecycle closure. From the installed skill directory, run `python3 scripts/plan_lifecycle.py check --repo-root <target>` before closure. Use `python3 scripts/plan_lifecycle.py close --repo-root <target> --disposition compact` for compact closure, or select `archive` when the plan should be retained. The lifecycle command updates the active plan and the associated state.
 
 The valid path is:
 
@@ -166,11 +174,11 @@ Each archive record appears exactly once in its category index, every link resol
 
 The optional workflow-state archive contract is all-or-nothing: `plan_archive_path` names the plan archive directory, `plan_archive_indexes` lists its managed index graph from the leaf archive index to each parent navigation index, and `active_plan` is `PLANS.md` while an active plan exists or `null` after closure. New state manifests declare the canonical `docs/archive/plans` graph. Legacy manifests with none of these keys retain that canonical default; a partial, conflicting, unsafe, symbolic, or unmanaged declaration fails closed. Never infer a custom archive owner from a directory name or a broad path classification.
 
-When the explicit graph is present, start or resume work by setting `active_plan: PLANS.md`. Compact or archive closure updates root plan state and clears `active_plan` in the same atomic transaction. Archive closure also writes the completed plan to the declared directory and updates every declared managed index without creating a competing default archive tree. A missing declared index may be created only when that exact path is listed in `managed_paths`; existing text outside managed index markers remains repository-owned.
+When the explicit graph is present, start or resume a formal plan by setting `active_plan: PLANS.md`. Concise tracking does not claim that formal state. Compact or archive closure updates root plan state and clears `active_plan` in the same atomic transaction. Archive closure also writes the completed plan to the declared directory and updates every declared managed index without creating a competing default archive tree. A missing declared index may be created only when that exact path is listed in `managed_paths`; existing text outside managed index markers remains repository-owned.
 
 ## Backlog Lifecycle
 
-Use `docs/codex/TASKS_BACKLOG.md` only for inactive future work. A backlog item has an activation trigger, next safe action, and exit criterion. On activation, mark it promoted and link a full active plan. After closure, remove it by default when durable information exists elsewhere; archive only future-useful rationale or explicit history.
+Use `docs/codex/TASKS_BACKLOG.md` only for inactive future work. A backlog item has an activation trigger, next safe action, and exit criterion. On activation, mark it promoted and link the current task entry or full plan required by the planning route. After closure, remove it by default when durable information exists elsewhere; archive only future-useful rationale or explicit history.
 
 ## Failure And Recovery
 

@@ -4,7 +4,7 @@ description: Search a local source tree efficiently with the tgrep trigram index
 license: MIT
 metadata:
   compatibility: Codex, Claude Code, OpenCode, and terminal-capable agents
-  tested_tgrep_version: 1.3.2
+  tested_tgrep_version: 1.3.4
 ---
 
 # tgrep Search
@@ -52,7 +52,7 @@ setup and normal authorization permits it.
    checkout, or a platform-appropriate official GitHub Release. Verify
    `tgrep --help` afterwards. Do not substitute a similarly named package or an
    unverified binary. Respect the agent's normal installation and approval
-   boundary. This guidance is checked against tgrep 1.3.2; inspect the installed
+   boundary. This guidance is checked against tgrep 1.3.4; inspect the installed
    version/help before using newer modes. Keep an existing package-manager
    installation under that manager rather than overwriting its executable.
 2. Index only the assigned workspace or another explicitly approved root. An
@@ -60,7 +60,10 @@ setup and normal authorization permits it.
    directory, credential store, private logs, or unrelated data for convenience,
    and do not upload or share the index as a task artifact.
 3. Select storage without creating unrelated repository changes:
-   - Reuse an existing chosen directory. Upstream defaults to `.tgrep/`;
+   - Use a real directory. Inside the repository, `index` and `serve` reject
+     linked index files and directories reached through symlinks or junctions.
+     Choose another authorized path without removing existing links.
+   - Reuse an existing compatible directory. Upstream defaults to `.tgrep/`;
      `.tgrep-index/` below is an explicit custom path, not the default. Do not
      rename or duplicate an existing index merely to match these examples.
      When repository hygiene changes are authorized, ignore the chosen path
@@ -107,7 +110,13 @@ tgrep status --index-path .tgrep-index .
 ```
 
 Start a server only when the environment can keep and later stop a background
-process. A cold or incomplete ordinary server falls back to filesystem scans
+process. After upgrading, restart ordinary servers you own. The CLI authenticates
+automatically using a new credential per launch. Keep the owner-only `serve.json`
+out of logs, commits and diagnostic bundles. Old or unsafe records cause local
+fallback, so check `--stats` for `(via server)` when the transport matters.
+Shared daemons have a separate protocol.
+
+A cold or incomplete ordinary server falls back to filesystem scans
 until complete indexed coverage is available; do not interpret setup as a
 reason to retry an empty result indefinitely. `status` exposes indexing and
 hidden coverage. Completion is not a freshness guarantee: an existing server
@@ -120,6 +129,12 @@ Place flags before `--`. With a positional pattern, put it after `--` and
 follow it with explicit search paths. The separator prevents patterns such as
 `index` or `serve` from being interpreted as subcommands. With `-e` or `-f`,
 all positional arguments are search paths.
+
+Use `-e '-literal'` for a pattern beginning with a dash. For conflicting case
+flags the last one wins. Repeated `-e` patterns still accumulate. Write `-g`
+globs relative to the current directory, even with an explicit search root.
+For example, use `-g 'src/lib/**'` from the repository root and `-g 'lib/**'`
+from `src` for the same subtree.
 
 ```bash
 # Small or one-off search, including hidden files, without index setup.
@@ -147,7 +162,7 @@ tgrep --index-path .tgrep-index --max-results 20 --match-context 15 -- 'parse_co
 - Repeat `-e PATTERN` or `-f FILE` to search alternatives. Pattern files take
   one pattern per line verbatim, including blank lines that match every line.
   For related regex alternatives, keep a shared literal prefix in the
-  expression, as in `React\.(useImperativeHandle|useReducer)`. tgrep 1.3.2
+  expression, as in `React\.(useImperativeHandle|useReducer)`. tgrep
   can narrow indexed candidates using both the prefix and the alternatives.
 - For a broad question, use `-l` first, then search matching files with `-C 2`
   or `-C 3`. Narrow with `-t` or `-g` before truncating output with `-m`.
@@ -164,6 +179,9 @@ tgrep --index-path .tgrep-index --max-results 20 --match-context 15 -- 'parse_co
   with up to N Unicode characters on either side on the same line. Excerpts
   can overlap. Positions still identify the match, and `--json` preserves
   its full-line events and byte offsets.
+- With `--vimgrep`, `-o` changes the row text to the match. Omit it when
+  consumers expect whole lines. A downstream reader closing early (such as
+  `head`) can end output cleanly before all matches have been read.
 - Use `-q` for a yes/no check, `--files` for an indexed inventory, and
   `--json` or `--vimgrep` for location-aware automation. Preserve stderr and
   the exit code: `0` is a match, `1` is no match, and `2` is an error.
@@ -210,7 +228,7 @@ applied.
   `rg` to cover omitted paths.
 
 For other flags and mode differences, consult the
-[official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.2/README.md)
+[official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.4/README.md)
 rather than assuming complete ripgrep equivalence. Older binaries may reject
 the current index format; a downgrade requires rebuilding with the older
 binary, preferably in a separate index directory, not deleting shared storage.

@@ -4,7 +4,7 @@ Use this owner for documentation discovery, authoring, maintenance, and explicit
 
 ## Documentation Entry Map
 
-At a new repository session or material context recovery, obtain one compact map of durable documents and current owners. Reuse an equivalent current map already available in context. Read `PLANS.md` for task recovery, then expand the branches relevant to the task; do not reconstruct the execution transcript or load every document.
+When owner discovery is needed at repository entry or material context recovery, obtain one compact map of durable documents and current owners. Reuse an equivalent current map already available in context. For recovery, consult the applicable task-state record under `planning_and_backlog.md`, then expand only the relevant branches. A bounded request with known owners can open them directly.
 
 From the installed skill directory, run `python3 scripts/documentation_navigation.py map --repo-root <repository>`. Repeat `--root <relative-directory>` to replace the configured or default roots with an explicit set. Use `--subtree <relative-path>` to expand a branch and `--format json` for structured consumers. The default map for the skill's source repository includes `skill/engineering-workflow/references` alongside `docs`.
 
@@ -14,7 +14,7 @@ Documentation roots are inventory scope, not permission to manage their content.
 
 ## Writing And Source Ownership
 
-Document decisions, constraints, supported interfaces, operational prerequisites, and behavior that a competent engineer cannot safely infer from nearby code. Link executable commands, schemas, and source owners rather than transcribing obvious implementation detail. Keep durable discoveries in their existing owner and task state in `PLANS.md`.
+Document decisions, constraints, supported interfaces, operational prerequisites, and behavior that a competent engineer cannot safely infer from nearby code. Link executable commands, schemas, and source owners rather than transcribing obvious implementation detail. Keep durable discoveries and task state in their respective existing owners.
 
 Use descriptive filenames for new documents and a brief author-owned purpose description where a name is insufficient. Preserve the repository's dominant language, useful structure, formatting conventions, and specialized writing owner. Tables and Markdown links are appropriate when they clarify the material. Do not globally rewrap, rename, or reformat documents merely to impose another project's style.
 
@@ -38,7 +38,7 @@ Use `scripts/documentation_restructure.py` to prepare and apply the proposal. Ke
 
 Only explicit confirmation of that exact proposal authorizes restructuring. Normal `Upgrade A Target Workflow` does not imply permission to rename, merge, or delete domain documents. Preserve invariant IDs, historical status, local writing rules, external owners, and incoming links/anchors or an explicitly reviewed compatible pointer. Resolve unsupported or uncertain dependencies before applying.
 
-Apply under a complete active target plan, pinned root identity, no-follow paths, independent privacy checks, and transactional rollback. The full plan is the first repository write. A restructuring token does not approve privacy findings, publication, or another target. Report partial recovery truthfully and retain enough evidence when rollback fails.
+Apply under the full planning route in `planning_and_backlog.md`, with pinned root identity, no-follow paths, independent privacy checks, and transactional rollback. A restructuring token does not approve privacy findings, publication, or another target. Report partial recovery truthfully and retain enough evidence when rollback fails.
 
 ## Release Adoption
 

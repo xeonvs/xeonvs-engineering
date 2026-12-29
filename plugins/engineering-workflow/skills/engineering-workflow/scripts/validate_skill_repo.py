@@ -101,11 +101,12 @@ SKILL_REQUIRED_HEADINGS = (
 SKILL_REQUIRED_MARKERS = (
     "audit_before_edit: required",
     "plan_schema_version: 2",
+    "planning_contract_version: 3",
     "instruction_contract_version: 3",
     "orchestration_contract_version: 3",
     "platform_compatibility_version: 1",
     "privacy_review_contract_version: 2",
-    "repo_change_plan: full_required",
+    "repo_change_plan: proportional",
     "plan_mode_exit_materialization: required",
     "direct_execution_materialization: required",
     "shared_state_owner: root",
@@ -403,7 +404,7 @@ def _validate_plan_contract(repo_root: Path) -> list[str]:
     if reference_path.exists():
         text = reference_path.read_text(encoding="utf-8")
         markers = (
-            "repo_change_plan: full_required",
+            "repo_change_plan: proportional",
             "plan_mode_exit_materialization: required",
             "direct_execution_materialization: required",
             "compressed_active_plan: forbidden",

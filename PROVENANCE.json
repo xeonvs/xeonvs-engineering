@@ -4,23 +4,23 @@
   "bundles": [
     {
       "name": "engineering-workflow",
-      "version": "0.12.1",
+      "version": "0.13.0",
       "source_repository": "https://github.com/xeonvs/codex-engineering-workflow",
       "source_policy": "latest-tag",
-      "source_ref": "v0.12.1",
-      "source_commit": "a10a0885862878bf2c28d2b251f2f443324e8561",
+      "source_ref": "v0.13.0",
+      "source_commit": "1cfb88ef6085a41fa89d8f517c774fb539d880e2",
       "source_path": "plugins/engineering-workflow",
-      "bundle_sha256": "992b7ddb3945a621ed7e3f4ec0107debcf6b06c6c8237e310bd33e0d4f873e4e"
+      "bundle_sha256": "27fcd0d04830104561bcd2bfd78ce6ec036c88ec66798eefeacf9bc7d8230478"
     },
     {
       "name": "tgrep-search",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "source_repository": "https://github.com/xeonvs/tgrep-search",
       "source_policy": "latest-tag",
-      "source_ref": "v1.2.0",
-      "source_commit": "20ce590b2d0a7411bebb3e0bdf801c69ff76ddd2",
+      "source_ref": "v1.3.0",
+      "source_commit": "bab154abf6913df4247e3aab28a417a798fadf39",
       "source_path": "plugins/tgrep-search",
-      "bundle_sha256": "9b56be0d7fd955f6af4bdaa478c58ac3664df84a6bfa1caf7ce465951d1aa5d8"
+      "bundle_sha256": "6142c18c1c90fae5d54b04b86cb96f12c368edaddbb3d25b5009bdbb8dd41a20"
     }
   ]
 }

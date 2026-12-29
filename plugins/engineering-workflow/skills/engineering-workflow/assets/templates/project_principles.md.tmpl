@@ -26,6 +26,8 @@ Preserve correctness, safety, explicit requirements, and required evidence befor
 
 Treat raw command output, searches, temporary diagnostics, and large logs as transient evidence that may stay outside root context. Preserve user constraints, accepted decisions, invariants, important verified facts, implementation state, blockers, and ordered remaining work as durable knowledge in `PLANS.md` or the appropriate repository owner before dependent work. Recover after context loss from the current plan, repository state, and relevant durable artifacts rather than reconstructing the full execution transcript. Do not create periodic state-maintenance loops or artifacts for observations that have no continuing value.
 
+When requirements change, replace superseded decisions in the existing task entry. Preserve exact values and constraints needed to resume. Distinguish the requested outcome, implementation, verification and any actual user acceptance. On recovery reconcile the latest request with the files and authoritative results before acting. Follow the installed planning reference for when formal tracking applies.
+
 <!-- ew:invariant id="workflow.evidence-driven-completion" -->
 ### Evidence-Driven Completion
 
